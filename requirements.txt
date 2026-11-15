@@ -1,0 +1,7 @@
+streamlit>=1.45
+plotly>=5.24
+pandas
+numpy
+scipy
+pymannkendall
+matplotlib

@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Explorador de datos · Detective del Clima Andino</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2218%22 fill=%22%233b6cff%22/%3E%3Cpath d=%22M7 48l17-26 8 11 7-9 18 24Z%22 fill=%22white%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#08111f; --surface-1:#0f1a2e; --surface-2:#16233b; --line:rgba(255,255,255,.10); --line-2:rgba(255,255,255,.18);
+  --text-primary:#f0f4fb; --text-secondary:#b9c4d6; --text-muted:#8794aa;
+  --series:#3987e5; --series-soft:rgba(57,135,229,.42); --trend:#c3c2b7; --focus:#fab219;
+  --r:16px;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;background:var(--bg);color:var(--text-primary);font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;}
+body{background:radial-gradient(1200px 500px at 10% -10%,rgba(57,135,229,.16),transparent 60%),var(--bg);min-height:100vh;}
+button,input{font:inherit;color:inherit;}
+button{cursor:pointer;}
+a{color:#8cc0ff;}
+.wrap{max-width:1180px;margin:0 auto;padding:20px 16px 60px;}
+.display{font-family:'Space Grotesk',sans-serif;letter-spacing:-.01em;}
+.ico{display:block;flex:none;} .gly{display:block;flex:none;}
+
+/* barra superior */
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px;}
+.brand{display:flex;align-items:center;gap:12px;}
+.brand h1{margin:0;font-size:1.45rem;}
+.brand p{margin:2px 0 0;color:var(--text-muted);font-size:.88rem;}
+.back{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line-2);
+  text-decoration:none;color:var(--text-primary);font-weight:600;font-size:.92rem;}
+.back:hover{border-color:rgba(255,255,255,.35);}
+
+/* filtros: una fila */
+.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px;}
+.seg{display:inline-flex;padding:4px;gap:4px;border-radius:13px;background:var(--surface-1);border:1px solid var(--line);}
+.seg button{border:0;background:transparent;padding:8px 12px;border-radius:9px;font-size:.88rem;font-weight:600;color:var(--text-secondary);
+  display:inline-flex;align-items:center;gap:8px;white-space:nowrap;}
+.seg button:hover{color:var(--text-primary);background:rgba(255,255,255,.05);}
+.seg button[aria-pressed="true"]{background:var(--surface-2);color:var(--text-primary);box-shadow:inset 0 0 0 1px var(--line-2);}
+.seg button:disabled{opacity:.4;cursor:default;}
+.search{flex:1 1 220px;min-width:200px;display:flex;align-items:center;gap:8px;padding:0 12px;border-radius:13px;background:var(--surface-1);border:1px solid var(--line);}
+.search input{flex:1;border:0;background:transparent;outline:none;padding:11px 0;font-size:.92rem;min-width:0;}
+.search input::placeholder{color:var(--text-muted);}
+.search:focus-within{border-color:var(--series);}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px;}
+
+/* tarjetas y estadísticas */
+.card{background:var(--surface-1);border:1px solid var(--line);border-radius:var(--r);padding:18px;}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px;}
+.stat .k{font-size:.78rem;color:var(--text-muted);font-weight:600;letter-spacing:.04em;text-transform:uppercase;}
+.stat .v{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.65rem;margin-top:6px;line-height:1.1;}
+.stat .s{font-size:.85rem;color:var(--text-secondary);margin-top:4px;}
+.stat button.link{all:unset;cursor:pointer;color:#8cc0ff;font-size:.85rem;margin-top:4px;display:inline-block;}
+.stat button.link:hover{text-decoration:underline;}
+.dots{display:inline-flex;gap:5px;vertical-align:middle;margin-right:6px;}
+.dots i{width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.16);}
+.dots i.on{background:#0ca30c;}
+
+/* gráfico principal */
+.chart-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:6px;}
+.chart-head h2{margin:0;font-size:1.15rem;display:flex;align-items:center;gap:10px;}
+.chart-head .unit{color:var(--text-muted);font-size:.85rem;font-weight:500;}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:.82rem;color:var(--text-secondary);}
+.legend span{display:inline-flex;align-items:center;gap:6px;}
+.legend svg{display:block;}
+.reset{border:1px solid var(--line-2);background:var(--surface-2);border-radius:10px;padding:7px 12px;font-size:.82rem;font-weight:600;}
+.plot{position:relative;}
+.plot svg{display:block;width:100%;overflow:visible;}
+.plot:focus{outline:none;}
+.plot:focus-visible{outline:2px solid var(--focus);outline-offset:4px;border-radius:8px;}
+.axis text{fill:var(--text-muted);font-size:11px;font-family:Inter,sans-serif;}
+.grid line{stroke:rgba(255,255,255,.07);}
+.tip{position:absolute;pointer-events:none;background:#0b1424;border:1px solid var(--line-2);border-radius:12px;padding:9px 12px;
+  box-shadow:0 10px 30px rgba(0,0,0,.45);font-size:.82rem;min-width:150px;opacity:0;transition:opacity .12s;z-index:5;}
+.tip .when{color:var(--text-muted);font-size:.76rem;margin-bottom:4px;}
+.tip .row{display:flex;align-items:center;gap:8px;margin-top:3px;}
+.tip .row b{font-family:'Space Grotesk',sans-serif;font-size:1rem;color:var(--text-primary);}
+.tip .row span{color:var(--text-secondary);}
+.tip svg{width:14px!important;flex:none;}
+.ctx-label{font-size:.78rem;color:var(--text-muted);margin:12px 0 4px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+.brush-sel{fill:rgba(57,135,229,.16);stroke:var(--series);stroke-width:1.5;cursor:grab;}
+.brush-handle{fill:#dbe8ff;stroke:#0b1424;stroke-width:1.5;cursor:ew-resize;}
+
+.results{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center;font-size:.85rem;color:var(--text-secondary);}
+.chip{border:1px solid var(--line-2);background:var(--surface-2);border-radius:999px;padding:5px 11px;font-size:.82rem;}
+.chip:hover{border-color:var(--series);}
+
+/* comparación */
+h3.sec{font-size:1.1rem;margin:28px 0 4px;}
+p.sec{color:var(--text-secondary);margin:0 0 12px;font-size:.92rem;}
+.multi{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;}
+.mini h4{margin:0 0 2px;font-size:.95rem;display:flex;align-items:center;gap:8px;}
+.mini .read{font-size:.8rem;color:var(--text-muted);min-height:1.2em;}
+
+/* tabla */
+.tablecard{margin-top:12px;overflow:hidden;padding:0;}
+.tabletools{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 18px;border-bottom:1px solid var(--line);}
+.tabletools .n{color:var(--text-secondary);font-size:.88rem;}
+.btn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line-2);background:var(--surface-2);border-radius:11px;padding:9px 14px;font-weight:600;font-size:.86rem;text-decoration:none;color:var(--text-primary);}
+.btn:hover{border-color:rgba(255,255,255,.35);}
+.scroll{max-height:420px;overflow:auto;}
+table{width:100%;border-collapse:collapse;font-size:.88rem;}
+th,td{padding:9px 18px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap;}
+th{position:sticky;top:0;background:var(--surface-2);color:var(--text-secondary);font-weight:600;font-size:.8rem;z-index:1;}
+th button{all:unset;cursor:pointer;display:inline-flex;gap:4px;align-items:center;}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;}
+tr.hit td{background:rgba(250,178,25,.10);}
+.more{display:block;margin:12px auto;}
+.foot{margin-top:28px;color:var(--text-muted);font-size:.82rem;line-height:1.6;}
+
+@media (max-width:860px){ .stats{grid-template-columns:repeat(2,1fr);} .multi{grid-template-columns:1fr;} }
+@media (max-width:520px){
+  .seg button{padding:7px 9px;font-size:.82rem;} .seg button .lbl{display:none;}
+  .stat .v{font-size:1.35rem;} th,td{padding:8px 10px;}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><span id="logo"></span><div><h1 class="display">Explorador de datos</h1>
+      <p>Las mismas series de la NASA que usa el juego, para revisarlas a fondo.</p></div></div>
+    <a class="back" href="index.html" id="back"></a>
+  </header>
+
+  <p class="sec" style="margin:0 0 8px">Resumen del periodo completo</p>
+  <section class="stats" id="stats"></section>
+
+  <nav class="filters" aria-label="Filtros">
+    <div class="seg" id="varSeg" role="group" aria-label="Variable"></div>
+    <div class="seg" id="viewSeg" role="group" aria-label="Vista">
+      <button data-v="month" aria-pressed="true">Mensual</button><button data-v="year" aria-pressed="false">Anual</button>
+    </div>
+    <div class="seg" id="seasonSeg" role="group" aria-label="Estaciones">
+      <button data-v="raw" aria-pressed="true">Con estaciones</button><button data-v="anom" aria-pressed="false">Sin estaciones</button>
+    </div>
+    <div class="seg" id="rangeSeg" role="group" aria-label="Periodo">
+      <button data-v="all" aria-pressed="true">Todo</button><button data-v="20">20 años</button><button data-v="10">10 años</button>
+    </div>
+    <label class="search"><span id="searchIco"></span>
+      <input id="q" type="search" placeholder="Buscar: 2017, marzo, mar 2016…" aria-label="Buscar año o mes"></label>
+  </nav>
+
+  <section class="card">
+    <div class="chart-head">
+      <h2 class="display" id="chartTitle"></h2>
+      <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+        <div class="legend" id="legend"></div>
+        <button class="reset" id="reset" hidden>Quitar zoom</button>
+      </div>
+    </div>
+    <div class="plot" id="focus" tabindex="0" aria-label="Gráfico principal. Usa las flechas para recorrer los meses."><div class="tip" id="tip"></div></div>
+    <div class="ctx-label"><span>Vista general · arrastra para hacer zoom</span><span id="rangeLabel"></span></div>
+    <div class="plot" id="context"></div>
+    <div class="results" id="results"></div>
+  </section>
+
+  <h3 class="sec display">¿Las pistas cuentan la misma historia?</h3>
+  <p class="sec">Cada variable en su propio gráfico, alineadas en el tiempo. La línea muestra cuánto se aleja cada año de lo normal (promedio de 12 meses, sin estaciones).</p>
+  <section class="multi" id="multi"></section>
+
+  <h3 class="sec display">Todos los datos</h3>
+  <section class="card tablecard">
+    <div class="tabletools"><span class="n" id="tableN"></span>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" id="giovanni" target="_blank" rel="noopener">Reproducir en NASA Giovanni</a><button class="btn" id="csv">Descargar CSV</button></div></div>
+    <div class="scroll"><table><thead><tr id="thead"></tr></thead><tbody id="tbody"></tbody></table></div>
+    <button class="btn more" id="more" hidden>Mostrar más filas</button>
+  </section>
+
+  <p class="foot" id="foot"></p>
+</div>
+<script src="data.js"></script>
+<script type="module" src="datos.js"></script>
+</body>
+</html>
