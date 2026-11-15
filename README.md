@@ -352,7 +352,12 @@ flowchart TD
 
 | Name | Role |
 |---|---|
-| _Add team member_ | _Role_ |
+| Franco Pacheco | Data analysis and front-end: NASA data selection and validation (GLDAS, IMERG, MODIS), Lab charts |
+| Irán Alvarez | Data analysis and front-end: trend statistics (Mann-Kendall, Sen slope), data explorer and teacher guide |
+| Ruben Coorahua | Data analysis and front-end: Giovanni data processing, 3D game logic and integration |
+| Sofía Herrera | Data analysis and front-end: El Niño and snow-cover analysis, clue texts and glossary |
+| Alejandro Chipayo | Front-end: interface, responsive design, touch controls and accessibility |
+| Angello Zuloaga | Front-end: 3D scenery, characters and animations |
 
 ## References
 
