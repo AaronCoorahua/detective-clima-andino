@@ -71,7 +71,7 @@ This project by team **Fuerza Espacial** answers the NASA Space Apps Challenge 2
 |---|---|---|
 | **1. Data selection** | Chose five NASA products, and reviewed and discarded three that would have misled the analysis (see [What we can and cannot claim](#what-we-can-and-cannot-claim)). | `data/`, `descargas/` |
 | **2. Statistical pipeline** | Monthly anomalies, Mann-Kendall test with Hamed-Rao correction, Sen's slope with 95 % interval, certainty score from 1 to 5. | `analisis/`, `build_data.py` |
-| **3. 3D game** | Vanilla JavaScript and Three.js, no build step. Six stations, predictions, evidence reveal, snow-line time machine. | `web/` |
+| **3. 3D game** | Vanilla JavaScript and Three.js, no build step. First-person walk through the valley with collisions, six stations, predictions, evidence reveal and a snow-line time machine. | `web/` |
 | **4. Data explorer** | Month-by-month view of every series with zoom, date search, comparison and CSV download. | `web/datos.html` |
 | **5. El Niño red herring** | A sixth station shows that 2017, the rainiest year in the series, is not a trend: with data up to 2018 rainfall looked like it was rising, with the full series it falls. | `web/game.js` |
 | **6. Fact or myth?** | Five claims heard in the valley, each answered as fact, myth or *not enough evidence*, with the supporting number. | `web/game.js` |
@@ -80,9 +80,11 @@ This project by team **Fuerza Espacial** answers the NASA Space Apps Challenge 2
 | **9. Share card, river by year, dry vs wet season** | At the end, download a PNG card with your detective rank and top 3 findings. The time machine now also changes the river level with the yearly groundwater, and a season button switches the landscape between wet season and dry season (May to September) using monthly averages. | `web/card.js`, `web/game.js` |
 | **10. Lab** | Three experiments: *Make the data lie* (pick start and end years and watch the trend and p-value change; find the window that flips the verdict), *See it from space* (before and after slider with NASA GIBS imagery of the Cordillera Blanca) and *Hear 45 years* (temperature as rising notes, groundwater as fading water). | `web/lab.js` |
 | **11. Your zone** | Upload your own NASA Giovanni CSVs (temperature, IMERG rainfall, GLDAS groundwater or runoff) in the Lab and the game rebuilds itself around them: the same Mann-Kendall test with Hamed-Rao correction and Sen's slope, run in the browser (`zona.js`, checked to match the Python results exactly), one station per variable you provide, and the Lab's GIBS imagery centred on your bounding box. Nothing is uploaded to a server. A one-click example uses real Giovanni series for the Rímac basin (Lima), included in `web/ejemplos/rimac/`. Local characters, Quechua names and the El Nino and snow stations are omitted for other regions, and a button returns to the Santa basin. The 3D relief stays the illustrative Andean valley, but it adapts to the zone's climate compared with the Santa: the snow line moves with mean temperature (about 154 m per °C), the ground turns drier with less rain, the river narrows or widens with groundwater or runoff, and a sign shows the zone name. |
-| **12. Natural, adjustable sound** | The ambience was redesigned as soft wind, a distant stream and occasional birds, all synthesized with WebAudio (no files). A panel next to the sound button has sliders for master, ambience and effects volume; settings are remembered. |
-| **13. Local characters in 3D** | Each station has a low-poly figure (hat, shawl or skirt) standing near it, looking at where you stand and waving when you approach. They are hidden when you play with your own zone data. |
+| **12. Andean music and adjustable sound** | Music synthesized in the browser (quena, charango and bombo with valley reverb), a river, wind and birds, all with WebAudio and no audio files. A panel next to the sound button has sliders for master volume, music, river and wind, and effects, a switch for birds, and a mute button; settings are remembered. | `web/audio.js` |
+| **13. Local characters in 3D** | Inti, the river guardian, speaks in a speech bubble, and the six local characters (Rosa, Don Aurelio, Professor Lucho, Mario, Doña Felicia...) stand in the valley as 3D villagers you can talk to. They are hidden when you play with your own zone data. | `web/actors.js`, `web/personas.js` |
 | **14. Easy for first-time players and judges** | A 3-step tutorial (moving, investigating, what certainty 1 to 5 means), a "Clue 2 of 6" progress counter, a compass that points to the next clue and shows how many meters are left, a pulsing column of light over it, tools held in hand from a hotbar, an on-screen joystick on phones and tablets. Technical words (Mann-Kendall, p-value, Sen's slope, anomaly, certainty) show a one-line explanation on hover, focus or tap, and every result links to its NASA source and shows its p-value and Sen slope. |
+| **15. A valley to explore** | Each station needs its measuring tool held in hand (thermometer, rain gauge, water level probe, current meter), picked up in the valley and chosen from a bottom tool bar; a backpack lists tools and discoveries. Golden glows mark discoveries (+25 points each), among them llamas and alpacas, a condor, a vizcacha, a Puya raimondii, queñua trees, a hut, a lookout with binoculars that names the peaks (Huascarán, Huandoy, Chopicalqui...), and two houses you can enter. | `web/game.js`, `web/actors.js` |
+| **16. The water landscape** | Objects that tell the water story without words: a glacial lake on the east slope that grows with the end-of-game time machine, stone markers showing where the ice ended in 1990, 2005 and 2025 (illustrative), an irrigation channel with a sluice gate that runs from the lake to Doña Felicia's field and drops in the dry season, a weather station by the temperature clue (Stevenson screen, wind vane, anemometer, rain gauge), Andean terraces with potatoes and maize you can climb, a rope suspension bridge, and a "Río Santa · Callejón de Huaylas" sign at the entrance. Five of them are new discoveries with a short fact (for example, Lake Palcacocha grew from about 0.08 km² in 1995 to 0.49 km² in 2018). | `web/game.js` |
 
 <details>
 <summary><b>The game, step by step</b></summary>
@@ -268,7 +270,9 @@ flowchart TD
 
 ```
 ├── web/                    3D game and data explorer (HTML + JS + Three.js, no build)
-│   ├── index.html, game.js     game: valley, Inti, stations, clues, fact or myth, finale
+│   ├── index.html, game.js     game: valley, Inti, stations, tools, discoveries, fact or myth, finale
+│   ├── actors.js               3D characters and objects: Inti, villagers, animals, Andean plants, tools
+│   ├── audio.js                synthesized Andean music and sound effects (WebAudio)
 │   ├── i18n.js                 Spanish and English texts (game and explorer)
 │   ├── zona.js                 browser port of the Giovanni analysis (Your zone)
 │   ├── custom.js               loads a saved zone before the game
@@ -277,8 +281,10 @@ flowchart TD
 │   ├── card.js                 share-card image (PNG) at the end of the game
 │   ├── personas.js             local characters and Quechua station names
 │   ├── datos.html, datos.js    explorer: zoom, search, table, CSV
+│   ├── ejemplos/rimac/         real Giovanni CSVs for the one-click Your zone example
 │   └── data.js                 generated by build_data.py (do not edit by hand)
 ├── build_data.py           Turns data/ into web/data.js with the statistics
+├── serve.py                Local server without cache (python serve.py)
 ├── app.py                  Earlier Streamlit prototype
 ├── analisis/
 │   ├── trend_analysis.py       anomalies, Hamed-Rao Mann-Kendall, Sen (core)
@@ -346,7 +352,12 @@ flowchart TD
 
 | Name | Role |
 |---|---|
-| _Add team member_ | _Role_ |
+| Franco Pacheco | Data analysis and front-end: NASA data selection and validation (GLDAS, IMERG, MODIS), Lab charts |
+| Irán Alvarez | Data analysis and front-end: trend statistics (Mann-Kendall, Sen slope), data explorer and teacher guide |
+| Ruben Coorahua | Data analysis and front-end: Giovanni data processing, 3D game logic and integration |
+| Sofía Herrera | Data analysis and front-end: El Niño and snow-cover analysis, clue texts and glossary |
+| Alejandro Chipayo | Front-end: interface, responsive design, touch controls and accessibility |
+| Angello Zuloaga | Front-end: 3D scenery, characters and animations |
 
 ## References
 

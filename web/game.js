@@ -148,7 +148,7 @@ function huascaran(x, z) {
   return Math.max(peak(dS, 82, 46), peak(dN, 70, 40)) + peak(dc, 28, 80);
 }
 
-function terrainH(x, z) {
+function terrainH0(x, z) {
   const d = x - riverX(z), ad = Math.abs(d), f = floorY(z);
   let h = f + ad * 0.08 + fbm(x * 0.05, z * 0.05) * 1.4 * smooth(4, 12, ad);
   h -= 1.7 * Math.exp(-(d * d) / 18);
@@ -161,6 +161,15 @@ function terrainH(x, z) {
     h += t * (12 + 17 * fbm(x * 0.025 + 7, z * 0.025));
   }
   h += smooth(198, 300, z) * (58 + 30 * fbm(x * 0.03 + 2, z * 0.03)) * (0.6 + 0.4 * smooth(0, 30, ad));
+  return h;
+}
+// Laguna de origen glaciar en la ladera este: cuenco con su morrena (dique de piedras) del lado del valle
+const LAKE = (() => { const z = -40, x = riverX(z) + 37; return { x, z, R: 8, rim: terrainH0(x, z) + 0.3 }; })();
+function terrainH(x, z) {
+  let h = terrainH0(x, z);
+  const dl = Math.hypot(x - LAKE.x, z - LAKE.z);
+  if (dl < LAKE.R) h = LAKE.rim - 2.2 * (1 - (dl / LAKE.R) ** 2);
+  else if (dl < LAKE.R + 12) h = lerp(h, LAKE.rim, smooth(LAKE.R + 12, LAKE.R, dl));
   return h;
 }
 const WATER = (z) => floorY(z) - 0.75;
@@ -739,6 +748,103 @@ buildOpenHouse({ x: riverX(-74) - 27, z: -74, rot: Math.PI / 2, w: 5, d: 4.2, h:
 const POI_AT = (dz, z) => ({ x: riverX(z) + dz, z });
 const SPOTS = { puya: POI_AT(40, 84), quenua: POI_AT(36, 10), choza: POI_AT(-21, 96), mirador: POI_AT(-50, 158), hito: POI_AT(8, -100), rocas: POI_AT(3.3, -105) };
 
+// =====================================================================
+// Paisaje del agua: acequia y chacra, laguna glaciar, marcas del hielo, estación meteorológica,
+// andenes, puente colgante y cartel de la cuenca
+// =====================================================================
+const ANIM = [];   // animaciones de estos objetos (se llaman en cada cuadro)
+const woodM = new THREE.MeshStandardMaterial({ color: "#6b4a2f", roughness: 0.85 });
+const ropeM = new THREE.MeshStandardMaterial({ color: "#a98a5a", roughness: 1 });
+const whiteM = new THREE.MeshStandardMaterial({ color: "#f4f4ef", roughness: 0.6 });
+const metalM = new THREE.MeshStandardMaterial({ color: "#7b8794", roughness: 0.45, metalness: 0.6 });
+const shadowed = (o) => { o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); return o; };
+function plateTexture(text, sub, bg = "#1e3a5f") {   // placa pequeña con un texto grande (años, nombres)
+  const c = document.createElement("canvas"); c.width = 256; c.height = 160;
+  const x = c.getContext("2d");
+  x.fillStyle = bg; x.fillRect(0, 0, 256, 160); x.strokeStyle = "#f2e2c0"; x.lineWidth = 6; x.strokeRect(8, 8, 240, 144);
+  x.textAlign = "center"; x.fillStyle = "#ffffff"; x.font = "bold 70px 'Space Grotesk', Inter, sans-serif"; x.fillText(text, 128, sub ? 88 : 104, 225);
+  if (sub) { x.fillStyle = "#ffd166"; x.font = "bold 26px Inter, sans-serif"; x.fillText(sub, 128, 132, 225); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+// Cinta que sigue un camino (para el canal): offsets laterales o0..o1 y altura y(x, z, i)
+function ribbon(pts, o0, o1, yf, mat, vScale = 2) {
+  const pos = [], uv = [], idx = []; let acc = 0;
+  pts.forEach((p, i) => {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
+    let tx = b.x - a.x, tz = b.z - a.z; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
+    if (i) acc += Math.hypot(p.x - pts[i - 1].x, p.z - pts[i - 1].z);
+    for (const [o, u] of [[o0, 0], [o1, 1]]) { const x = p.x + tz * o, z = p.z - tx * o; pos.push(x, yf(x, z, i, o), z); uv.push(u, acc / vScale); }
+    if (i) { const q = (i - 1) * 2; idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); }
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx); geo.computeVertexNormals();
+  return new THREE.Mesh(geo, mat);
+}
+// Superficie que copia el relieve entre dos distancias al río (d0..d1) y dos z (z0..z1)
+function groundPatch(d0, d1, z0, z1, nu, nv, lift, colorAt) {
+  const pos = [], col = [], idx = [], c = new THREE.Color();
+  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+    const z = lerp(z0, z1, j / nv), x = riverX(z) + lerp(d0, d1, i / nu);
+    pos.push(x, terrainH(x, z) + lift, z); colorAt(i, j, c); col.push(c.r, c.g, c.b);
+    if (i < nu && j < nv) { const q = j * (nu + 1) + i; idx.push(q, q + nu + 1, q + 1, q + 1, q + nu + 1, q + nu + 2); }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  geo.setIndex(idx); geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide })); m.receiveShadow = true; return m;
+}
+// Plantas de chacra instanciadas: papa (mata baja) y maíz (caña, hojas y espiga)
+const PAPA = (() => { const g = new THREE.IcosahedronGeometry(0.34, 1); g.scale(1, 0.62, 1); g.translate(0, 0.17, 0); return g; })();
+const FLOR = new THREE.SphereGeometry(0.06, 6, 5);
+const MAIZ = (() => {
+  const stalk = new THREE.CylinderGeometry(0.025, 0.04, 1.8, 5).translate(0, 0.9, 0);
+  const leaf = (h, a) => new THREE.BoxGeometry(0.6, 0.012, 0.09).translate(0.3, 0, 0).rotateZ(-0.5).rotateY(a).translate(0, h, 0);
+  return mergeGeometries([stalk, leaf(0.6, 0), leaf(0.95, 2.3), leaf(1.25, 4.4), leaf(1.5, 1.2)]);
+})();
+const ESPIGA = new THREE.ConeGeometry(0.06, 0.32, 5).translate(0, 1.95, 0);
+const CROP_M = { papa: new THREE.MeshStandardMaterial({ color: "#3f6b2a", roughness: 0.9, flatShading: true }), flor: new THREE.MeshStandardMaterial({ color: "#f5f0ff", roughness: 0.6 }),
+  maiz: new THREE.MeshStandardMaterial({ color: "#7a9a3a", roughness: 0.85 }), espiga: new THREE.MeshStandardMaterial({ color: "#e0b84a", roughness: 0.8 }) };
+function plantCrops(kind, spots) {   // spots: [[x, y, z], ...]
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  let seed = spots.length * 7 + 3; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const parts = kind === "papa" ? [[PAPA, CROP_M.papa], [FLOR, CROP_M.flor]] : [[MAIZ, CROP_M.maiz], [ESPIGA, CROP_M.espiga]];
+  const meshes = parts.map(([geo, mat]) => { const im = new THREE.InstancedMesh(geo, mat, spots.length); im.castShadow = true; im.receiveShadow = true; return im; });
+  spots.forEach(([x, y, z], k) => {
+    const sc = 0.8 + rnd() * 0.45; q.setFromAxisAngle(up, rnd() * 6.28);
+    m.compose(p.set(x, y, z), q, s.set(sc, sc * (0.85 + rnd() * 0.3), sc)); meshes[0].setMatrixAt(k, m);
+    if (kind === "papa") { m.compose(p.set(x + (rnd() - 0.5) * 0.3, y + 0.3 * sc, z + (rnd() - 0.5) * 0.3), q, s.set(1, 1, 1)); meshes[1].setMatrixAt(k, m); }
+    else meshes[1].setMatrixAt(k, m);
+  });
+  meshes.forEach((im) => scene.add(im));
+}
+
+// ---------- posiciones (se reservan antes de sembrar árboles) ----------
+const WP = {
+  meteo: POI_AT(24, 116),
+  sign: POI_AT(15, 161),
+  bridgeZ: 146,
+  ice: [{ year: 1990, ...POI_AT(21, -37) }, { year: 2005, ...POI_AT(28.5, -31.5) }, { year: 2025, ...POI_AT(47, -45) }],
+  lakeSign: POI_AT(25.5, -29),
+  terr: { z0: -12, z1: 10, d0: -15, depth: 3.4, n: 5 },
+  fields: [{ kind: "papa", z0: -64, z1: -71.5 }, { kind: "maiz", z0: -73.5, z1: -81 }, { kind: "papa", z0: -83, z1: -89.5 }],
+};
+const ACQ = [];   // eje de la acequia: nace en la compuerta de la laguna glaciar, baja la morrena y sigue la ladera sobre la chacra
+{
+  const z0 = -45.5, z1 = -55, z2 = -91;
+  for (let z = z0; z >= z1; z -= 0.6) ACQ.push({ z, d: lerp(27.6, 19, smooth(z0, z1, z)) + 0.7 * Math.sin(z * 1.1) * Math.sin(Math.PI * (z0 - z) / (z0 - z1)) });   // arroyo que serpentea
+  for (let z = z1 - 1; z >= z2; z -= 1) ACQ.push({ z, d: 19 });
+  ACQ.forEach((p) => { p.x = riverX(p.z) + p.d; });
+}
+const WATER_CLEAR = [
+  [WP.meteo.x, WP.meteo.z, 5], [WP.sign.x, WP.sign.z, 4], [WP.lakeSign.x, WP.lakeSign.z, 3], [LAKE.x, LAKE.z, LAKE.R + 6],
+  ...WP.ice.map((p) => [p.x, p.z, 2.5]),
+  ...ACQ.filter((p, k) => k % 3 === 0).map((p) => [p.x, p.z, 2.2]),
+  [riverX(WP.bridgeZ) - 9, WP.bridgeZ, 4], [riverX(WP.bridgeZ) + 9, WP.bridgeZ, 4],
+];
+for (let z = -63; z >= -90; z -= 4) for (let d = 9.5; d <= 18; d += 4) WATER_CLEAR.push([riverX(z) + d, z, 3.2]);
+for (let z = WP.terr.z0 - 2; z <= WP.terr.z1 + 2; z += 3.5) for (let d = WP.terr.d0 + 1; d >= WP.terr.d0 - WP.terr.depth * WP.terr.n - 1; d -= 3.5) WATER_CLEAR.push([riverX(z) + d, z, 3]);
+
 buildHouses();
 
 // =====================================================================
@@ -944,7 +1050,7 @@ const KEEP_CLEAR = [[riverX(173) + 8, 173, 22], ...VILLAGERS.map((q) => [q.x, q.
   ...stations.map((s) => [s.pos.x, s.pos.z, 16]), ...stations.map((s) => [s.stand.x, s.stand.y, 12]),
   ...OPEN_HOUSES.flatMap((h) => [[h.outside.x, h.outside.z, 8], [h.center.x, h.center.z, 8]]), ...Object.values(SPOTS).map((p) => [p.x, p.z, 9]),
   [SPOTS.quenua.x, SPOTS.quenua.z, 30], [SPOTS.mirador.x + 6, SPOTS.mirador.z, 12],
-  [riverX(70) + 26, 70, 19], [riverX(96) + 26, 96, 19]];   // la pampa de las llamas queda despejada
+  [riverX(70) + 26, 70, 19], [riverX(96) + 26, 96, 19], ...WATER_CLEAR];   // la pampa de las llamas queda despejada
 scatter();
 
 // =====================================================================
@@ -995,6 +1101,16 @@ const DISC_T = [
     en: ["The painting of the peak", "The family painted the same snow peak in 1990 and in 2024. According to INAIGEM's glacier inventory, the Cordillera Blanca has lost more than a third of its ice since the 1960s."] },
   { id: "caseta", ico: "chart", col: COLORS.sky, es: ["La temperatura del valle", () => { const v = VARS.find((x) => x.id === "temp"); return v ? `La línea sube: el valle pasó de ${v.before.toFixed(1)} °C a ${v.now.toFixed(1)} °C en promedio entre ${v.start} y ${v.end}.` : "La línea muestra cómo cambió la temperatura del valle."; }],
     en: ["The valley's temperature", () => { const v = VARS.find((x) => x.id === "temp"); return v ? `The line rises: the valley went from ${v.before.toFixed(1)} °C to ${v.now.toFixed(1)} °C on average between ${v.start} and ${v.end}.` : "The line shows how the valley's temperature changed."; }] },
+  { id: "meteo", ico: "temp", col: COLORS.temp, es: ["Estación meteorológica", "Mide en el suelo la temperatura, la lluvia y el viento. En el Perú estas estaciones las opera el SENAMHI, y sus registros sirven para comprobar lo que estiman los satélites y modelos como MERRA-2."],
+    en: ["Weather station", "It measures temperature, rain and wind on the ground. In Peru these stations are run by SENAMHI, and their records are used to check what satellites and models such as MERRA-2 estimate."] },
+  { id: "acequia", ico: "runoff", col: COLORS.rain, es: ["Acequia de riego", "Lleva agua del río a las chacras por una compuerta. En la época seca casi no llueve y el riego depende del agua que baja de los glaciares y del subsuelo. En el final del juego, cambia a época seca y mira cómo baja el canal."],
+    en: ["Irrigation channel", "It carries river water to the fields through a sluice gate. In the dry season it hardly rains, so irrigation depends on water from the glaciers and the ground. At the end of the game, switch to the dry season and watch the channel drop."] },
+  { id: "andenes", ico: "leaf", col: COLORS.ok, es: ["Andenes", "Terrazas de cultivo que los pueblos andinos construyen desde hace siglos. Frenan la erosión de las laderas y aprovechan mejor el agua de riego. En estos hay papa y maíz."],
+    en: ["Andean terraces", "Farming terraces that Andean peoples have built for centuries. They stop slopes from eroding and make better use of irrigation water. These ones grow potatoes and maize."] },
+  { id: "laguna", ico: "ground", col: COLORS.sky, es: ["Laguna de origen glaciar", "Se forma donde se retiró el hielo y crece cuando el glaciar retrocede. La laguna Palcacocha, sobre Huaraz, pasó de unos 0.08 km² en 1995 a 0.49 km² en 2018. En el final, mueve la máquina del tiempo y mira cómo cambia esta laguna."],
+    en: ["Glacial lake", "It forms where the ice has retreated and grows as the glacier shrinks. Lake Palcacocha, above Huaraz, grew from about 0.08 km² in 1995 to 0.49 km² in 2018. At the end, move the time machine and watch this lake change."] },
+  { id: "glaciar", ico: "snow", col: COLORS.snow, es: ["Hasta aquí llegaba el hielo", "Las piedras marcan dónde terminaba el glaciar en 1990, 2005 y 2025 (son ilustrativas). En la Ruta del Cambio Climático del nevado Pastoruri hay marcas así: entre 1980 y 2019 ese glaciar retrocedió más de 650 m."],
+    en: ["The ice reached this far", "The stones mark where the glacier ended in 1990, 2005 and 2025 (they are illustrative). On the Climate Change Route at Pastoruri glacier there are markers like these: between 1980 and 2019 that glacier retreated more than 650 m."] },
 ];
 const DISC = DISC_T.map((d) => ({ id: d.id, ico: d.ico, col: d.col,
   get name() { return (d[getLang()] || d.es)[0]; },
@@ -1092,6 +1208,263 @@ const LOOKS = [];
   [stone, plate].forEach((m) => { m.castShadow = true; scene.add(m); }); addCircle(x, z, 0.6); marker("rio", x, y + 2.6, z);
   LOOKS.push({ id: "rio", pos: SPOTS.hito, r: 3.4, label: { es: "Leer el hito del río", en: "Read the river marker" }, focus: new THREE.Vector3(x, y + 0.9, z), from: new THREE.Vector3(x + Math.sin(-0.9) * 2.4, y + 1.3, z + Math.cos(-0.9) * 2.4) });
 }
+// ---------- construcción (se llama después de sembrar árboles) ----------
+let lakeWater = null, acqWater = null, acqLevel = 1, ACQ_CH = ACQ;
+function buildWaterLandscape() {
+  const rot = (z) => Math.atan2(riverDX(z), 1);   // eje local x perpendicular al río
+
+  // 1) Acequia con compuerta, y la chacra de Doña Felicia
+  {
+    // el agua baja de la laguna por la morrena como un arroyo natural entre piedras; abajo la toma (bocatoma) la pasa al canal de piedra
+    const nC = ACQ.findIndex((p) => p.z <= -55), CR = ACQ.slice(0, nC + 1), CH = ACQ.slice(nC); ACQ_CH = CH;
+    const yc = CH.map((p) => terrainH(p.x, p.z));
+    const ys = yc.map((_, i) => { let s = 0, n = 0; for (let k = -3; k <= 3; k++) { const v = yc[i + k]; if (v != null) { s += v; n++; } } return s / n; });
+    for (let i = 1; i < ys.length; i++) ys[i] = Math.min(ys[i], ys[i - 1] + 0.02);   // el agua siempre baja
+    CH.forEach((p, i) => { p.y = Math.max(ys[i], terrainH(p.x, p.z) - 0.15); });
+    const bed = ribbon(CH, -0.42, 0.42, (x, z, i) => CH[i].y + 0.02, new THREE.MeshStandardMaterial({ color: "#6d6256", roughness: 1, side: THREE.DoubleSide }));
+    const wallsGeo = [];
+    for (const o of [-0.46, 0.46]) {   // paredes de piedra del canal (cara vertical)
+      const pos = [], idx = [], uv = []; let acc = 0;
+      CH.forEach((p, i) => {
+        const a = CH[Math.max(0, i - 1)], b = CH[Math.min(CH.length - 1, i + 1)];
+        let tx = b.x - a.x, tz = b.z - a.z; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
+        if (i) acc += Math.hypot(p.x - CH[i - 1].x, p.z - CH[i - 1].z);
+        const x = p.x + tz * o, z = p.z - tx * o;
+        pos.push(x, p.y - 0.25, z, x, p.y + 0.32, z); uv.push(acc / 1.5, 0, acc / 1.5, 0.4);
+        if (i) { const q = (i - 1) * 2; idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); }
+      });
+      const g2 = new THREE.BufferGeometry(); g2.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g2.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g2.setIndex(idx); g2.computeVertexNormals();
+      wallsGeo.push(g2);
+    }
+    const walls = new THREE.Mesh(mergeGeometries(wallsGeo), new THREE.MeshStandardMaterial({ map: TX.rock, normalMap: TX.rockN, roughness: 0.95, color: "#d9d0c4", side: THREE.DoubleSide }));
+    const capM = rockDecor.clone(); capM.side = THREE.DoubleSide;
+    const cap = ribbon(CH, 0.42, 0.62, (x, z, i) => CH[i].y + 0.32, capM), cap2 = ribbon(CH, -0.62, -0.42, (x, z, i) => CH[i].y + 0.32, capM);
+    [bed, walls, cap, cap2].forEach((m) => { m.receiveShadow = true; scene.add(m); });
+    const tex = waterTex.clone(); tex.repeat.set(1, 1); tex.needsUpdate = true;
+    const wmat = new THREE.MeshStandardMaterial({ map: tex, color: "#b9dfe6", roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.88, side: THREE.DoubleSide });
+    acqWater = { mat: wmat, tex, mesh: null };
+    setAcequia(1);
+    ANIM.push((t, dt) => { tex.offset.y += dt * (0.25 + 0.55 * acqLevel); });
+
+    // arroyo: lecho de grava húmeda, agua que sigue el relieve y piedras en las orillas y dentro del cauce
+    const creekY = (x, z) => terrainH(x, z) + 0.06;
+    const gravel = ribbon(CR, -0.62, 0.62, (x, z) => terrainH(x, z) + 0.025, new THREE.MeshStandardMaterial({ color: "#5d564c", roughness: 1, side: THREE.DoubleSide }));
+    const creek = ribbon(CR, -0.3, 0.3, creekY, wmat, 1.2);
+    gravel.receiveShadow = creek.receiveShadow = true; scene.add(gravel, creek);
+    let seed = 91; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const stones = [];
+    CR.forEach((p, i) => {
+      const a = CR[Math.max(0, i - 1)], b = CR[Math.min(CR.length - 1, i + 1)];
+      let tx = b.x - a.x, tz = b.z - a.z; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
+      for (const side of [-1, 1]) if (rnd() < 0.85) { const o = side * (0.62 + rnd() * 0.45); stones.push([p.x + tz * o, p.z - tx * o, 0.2 + rnd() * 0.32]); }
+      if (i % 3 === 1) { const o = (rnd() - 0.5) * 0.35; stones.push([p.x + tz * o, p.z - tx * o, 0.12 + rnd() * 0.1]); }
+    });
+    const st = new THREE.InstancedMesh(rockGeo(), rockDecor, stones.length), m5 = new THREE.Matrix4(), q5 = new THREE.Quaternion(), s5 = new THREE.Vector3(), p5 = new THREE.Vector3();
+    stones.forEach(([x, z, sc], k) => { q5.setFromEuler(new THREE.Euler(rnd() * 3, rnd() * 6, rnd() * 3)); m5.compose(p5.set(x, terrainH(x, z) + sc * 0.3, z), q5, s5.set(sc * 1.3, sc * 0.85, sc * 1.1)); st.setMatrixAt(k, m5); });
+    st.castShadow = st.receiveShadow = true; scene.add(st);
+
+    // compuerta en la toma, donde el arroyo entra al canal: dos pilares de piedra, la tabla de metal levantada y el volante rojo
+    const gi = 2, gp = CH[gi], gn = CH[gi + 1], ga = Math.atan2(gn.x - gp.x, gn.z - gp.z);
+    const gate = new THREE.Group(); gate.position.set(gp.x, gp.y, gp.z); gate.rotation.y = ga;
+    for (const s of [-1, 1]) { const pil = new THREE.Mesh(scaleBoxUV(new THREE.BoxGeometry(0.35, 1.5, 0.45), 0.35, 1.5, 0.45, 1), rockDecor); pil.position.set(s * 0.64, 0.5, 0); gate.add(pil); }
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.16, 0.3), rockDecor); beam.position.y = 1.32; gate.add(beam);
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.55, 0.05), new THREE.MeshStandardMaterial({ color: "#4b5563", roughness: 0.5, metalness: 0.5 })); plate.position.y = 0.72; gate.add(plate);
+    const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.9, 6), metalM); screw.position.y = 1.4; gate.add(screw);
+    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.035, 8, 20), new THREE.MeshStandardMaterial({ color: "#c0392b", roughness: 0.5 })); wheel.rotation.x = Math.PI / 2; wheel.position.y = 1.78; gate.add(wheel);
+    for (let k = 0; k < 3; k++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.03, 0.03), metalM); sp.position.y = 1.78; sp.rotation.y = (k * Math.PI) / 3; gate.add(sp); }
+    scene.add(shadowed(gate)); addBox(gp.x + Math.cos(ga) * 0.64, gp.z - Math.sin(ga) * 0.64, 0.2, 0.25, ga); addBox(gp.x - Math.cos(ga) * 0.64, gp.z + Math.sin(ga) * 0.64, 0.2, 0.25, ga);
+    marker("acequia", gp.x, gp.y + 2.6, gp.z);
+    LOOKS.push({ id: "acequia", pos: { x: gp.x - 1.5, z: gp.z + 1.5 }, r: 4, label: { es: "Revisar la acequia", en: "Check the irrigation channel" }, focus: new THREE.Vector3(gp.x, gp.y + 0.8, gp.z), dist: 5.5, up: 0.6 });
+
+    // chacra: tres parcelas con surcos, pirca de piedra hacia el río y plantas
+    WP.fields.forEach((f) => {
+      const nu = 16, nv = Math.round(Math.abs(f.z1 - f.z0) * 2);
+      const patch = groundPatch(9.6, 17.6, f.z0, f.z1, nu, nv, 0.05, (i, j, c) => c.set(i % 2 ? "#6a4a32" : "#8a6440").multiplyScalar(0.92 + ((j * 7) % 5) * 0.02));
+      scene.add(patch);
+      const spots = [];
+      for (let d = 10.2; d <= 17.1; d += 0.98) for (let z = f.z0 - 0.5; z >= f.z1 + 0.4; z -= f.kind === "papa" ? 0.85 : 0.75) { const x = riverX(z) + d; spots.push([x, terrainH(x, z) + 0.04, z]); }
+      plantCrops(f.kind, spots);
+    });
+    const rocksN = 46, rocks = new THREE.InstancedMesh(rockGeo(), rockDecor, rocksN), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), s4 = new THREE.Vector3(), p4 = new THREE.Vector3();
+    for (let k = 0; k < rocksN; k++) {
+      const z = -62.5 - k * 0.62, x = riverX(z) + 9.1, sc = 0.32 + ((k * 37) % 10) * 0.02;
+      q4.setFromEuler(new THREE.Euler(k, k * 2.3, k * 0.7)); m4.compose(p4.set(x, terrainH(x, z) + sc * 0.35, z), q4, s4.set(sc * 1.3, sc, sc)); rocks.setMatrixAt(k, m4);
+    }
+    rocks.castShadow = rocks.receiveShadow = true; scene.add(rocks);
+  }
+
+  // 2) Laguna de origen glaciar, con su cartel
+  {
+    const mat = new THREE.MeshStandardMaterial({ color: "#3fb3c4", roughness: 0.06, metalness: 0.15, transparent: true, opacity: 0.9, envMapIntensity: 1.4 });
+    const mesh = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2), mat); mesh.receiveShadow = true;
+    scene.add(mesh); lakeWater = mesh; setLake(1);
+    addCircle(LAKE.x, LAKE.z, LAKE.R - 0.6);
+    const { x, z } = WP.lakeSign, y = terrainH(x, z), sign = new THREE.Group();
+    const board = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.95, 0.07), [woodM, woodM, woodM, woodM, new THREE.MeshStandardMaterial({ map: signTexture("Laguna glaciar", "Nace del deshielo"), roughness: 0.8 }), woodM]);
+    board.position.y = 1.45; sign.add(board);
+    for (const s of [-0.75, 0.75]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 1.6, 6), woodM); post.position.set(s, 0.8, -0.05); sign.add(post); }
+    sign.position.set(x, y - 0.05, z); sign.rotation.y = -Math.PI / 2;   // mira hacia el río (oeste)
+    scene.add(shadowed(sign)); addCircle(x, z, 1.1);
+    marker("laguna", x, y + 2.8, z);
+    LOOKS.push({ id: "laguna", pos: { x: x - 1.5, z }, r: 4.5, label: { es: "Mirar la laguna", en: "Look at the lake" }, focus: new THREE.Vector3(LAKE.x, LAKE.rim + 1, LAKE.z), dist: 17, up: 5 });
+  }
+
+  // 3) Marcas de piedra: hasta dónde llegaba el hielo
+  WP.ice.forEach((p, k) => {
+    const y = terrainH(p.x, p.z), g = new THREE.Group();
+    const stone = new THREE.Mesh(scaleBoxUV(new THREE.BoxGeometry(0.45, 1.5, 0.35), 0.45, 1.5, 0.35, 1), rockDecor); stone.position.y = 0.55; g.add(stone);
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.39), new THREE.MeshStandardMaterial({ map: plateTexture(String(p.year), "hielo · ice", "#1e3a5f"), roughness: 0.7 }));
+    plate.position.set(0, 1.12, 0.181); g.add(plate);
+    const band = new THREE.Mesh(new THREE.BoxGeometry(0.47, 0.1, 0.37), new THREE.MeshStandardMaterial({ color: "#e8eef3", roughness: 0.5 })); band.position.y = 1.36; g.add(band);
+    g.position.set(p.x, y - 0.2, p.z); g.rotation.y = -Math.PI / 2;   // la placa mira al río
+    scene.add(shadowed(g)); if (k < 2) addCircle(p.x, p.z, 0.4);
+  });
+  {
+    const a = WP.ice[0], ya = terrainH(a.x, a.z);
+    marker("glaciar", a.x, ya + 2.5, a.z);
+    LOOKS.push({ id: "glaciar", pos: { x: a.x - 1.2, z: a.z }, r: 3.6, label: { es: "Leer la marca del hielo", en: "Read the ice marker" },
+      focus: new THREE.Vector3(WP.ice[1].x + 4, terrainH(WP.ice[1].x, WP.ice[1].z) + 1.5, (WP.ice[1].z + WP.ice[2].z) / 2), from: new THREE.Vector3(a.x - 3.5, ya + 2.4, a.z + 1.2) });
+  }
+
+  // 4) Estación meteorológica junto a la pista de temperatura
+  {
+    const { x, z } = WP.meteo, y = terrainH(x, z), g = new THREE.Group(), ra = rot(z);
+    // caseta blanca de persianas (abrigo meteorológico) sobre patas
+    for (const [lx, lz] of [[-0.25, -0.2], [0.25, -0.2], [-0.25, 0.2], [0.25, 0.2]]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.0, 0.06), whiteM); leg.position.set(lx, 0.5, lz); g.add(leg); }
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.55, 0.5), whiteM); box.position.y = 1.27; g.add(box);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.06, 0.62), whiteM); roof.position.y = 1.58; roof.rotation.x = 0.08; g.add(roof);
+    for (let k = 0; k < 5; k++) { const lv = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.02, 0.02), new THREE.MeshStandardMaterial({ color: "#c9ccd1" })); lv.position.set(0, 1.08 + k * 0.09, 0.26); lv.rotation.x = 0.5; g.add(lv); }
+    // mástil con veleta, anemómetro y panel solar
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 3.8, 8), metalM); mast.position.set(1.15, 1.9, 0); g.add(mast);
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.03, 0.42), new THREE.MeshStandardMaterial({ color: "#1e3a8a", roughness: 0.3, metalness: 0.4 })); panel.position.set(1.15, 2.2, 0.28); panel.rotation.x = -0.7; g.add(panel);
+    const vane = new THREE.Group(); vane.position.set(1.15, 3.85, 0);
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.8), metalM);
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.22, 0.26), metalM); fin.position.z = -0.38;
+    const head = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.18, 8), metalM); head.rotation.x = Math.PI / 2; head.position.z = 0.44;
+    vane.add(shaft, fin, head); g.add(vane);
+    const cups = new THREE.Group(); cups.position.set(1.15, 3.45, 0);
+    for (let k = 0; k < 3; k++) {
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.02, 0.02), metalM); arm.position.x = 0.21; const cup = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2), metalM);
+      cup.rotation.z = Math.PI / 2; cup.position.x = 0.42; const a = new THREE.Group(); a.add(arm, cup); a.rotation.y = (k * Math.PI * 2) / 3; cups.add(a);
+    }
+    g.add(cups);
+    // pluviómetro sobre un poste corto
+    const rpost = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.9, 0.08), woodM); rpost.position.set(-0.95, 0.45, 0.5);
+    const gauge = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.42, 14), whiteM); gauge.position.set(-0.95, 1.1, 0.5); g.add(rpost, gauge);
+    // cerco de alambre y cartel
+    const fenceH = 1.05, hw = 1.9;
+    for (const [lx, lz] of [[-hw, -hw], [hw, -hw], [-hw, hw], [hw, hw], [0, -hw], [-hw, 0], [hw, 0]]) { const fp = new THREE.Mesh(new THREE.BoxGeometry(0.08, fenceH, 0.08), woodM); fp.position.set(lx, fenceH / 2, lz); g.add(fp); }
+    for (const h of [0.45, 0.9]) for (const [lx, lz, len, ry] of [[0, -hw, hw * 2, 0], [-hw, 0, hw * 2, Math.PI / 2], [hw, 0, hw * 2, Math.PI / 2], [-hw * 0.55, hw, hw * 0.9, 0], [hw * 0.55, hw, hw * 0.9, 0]]) {
+      const wire = new THREE.Mesh(new THREE.BoxGeometry(len, 0.015, 0.015), metalM); wire.position.set(lx, h, lz); wire.rotation.y = ry; g.add(wire);
+    }
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.6, 0.05), [woodM, woodM, woodM, woodM, new THREE.MeshStandardMaterial({ map: signTexture("Estación", "meteorológica"), roughness: 0.8 }), woodM]);
+    sign.position.set(-hw + 0.7, 0.75, hw + 0.06); g.add(sign);
+    g.position.set(x, y - 0.05, z); g.rotation.y = ra - Math.PI / 2;   // el cartel (frente +z) mira al río
+    scene.add(shadowed(g)); addBox(x, z, hw + 0.1, hw + 0.1, g.rotation.y);
+    ANIM.push((t) => { cups.rotation.y = t * 5.5; vane.rotation.y = Math.sin(t * 0.25) * 0.7 + Math.sin(t * 1.9) * 0.06; });
+    const fx = x + Math.sin(g.rotation.y) * (hw + 1.6), fz = z + Math.cos(g.rotation.y) * (hw + 1.6);
+    marker("meteo", x, y + 4.8, z);
+    LOOKS.push({ id: "meteo", pos: { x: fx, z: fz }, r: 4.5, label: { es: "Ver la estación meteorológica", en: "Look at the weather station" }, focus: new THREE.Vector3(x, y + 1.6, z), dist: 6.5, up: 0.8 });
+  }
+
+  // 5) Andenes en la ladera oeste (papa y maíz)
+  {
+    const T = WP.terr, segL = 2.75, nSeg = Math.round((T.z1 - T.z0) / segL);
+    const fieldM = [new THREE.MeshStandardMaterial({ map: TX.dry, color: "#9aa452", roughness: 1 }), new THREE.MeshStandardMaterial({ map: TX.dry, color: "#c2a35a", roughness: 1 })];
+    const wallM = new THREE.MeshStandardMaterial({ map: TX.rock, normalMap: TX.rockN, roughness: 0.95, color: "#d8cfc2" });
+    let prevH = -Infinity, firstH = 0, midH = 0;
+    for (let k = 0; k < T.n; k++) {
+      const dF = T.d0 - k * T.depth, dM = dF - T.depth / 2, dB = dF - T.depth;
+      let sum = 0; for (let s = 0; s < nSeg; s++) { const zc = T.z0 + (s + 0.5) * segL; sum += terrainH(riverX(zc) + dB, zc); }
+      const H = Math.max(sum / nSeg + 0.2, prevH + 1.0); prevH = H; if (!k) firstH = H; if (k === 2) midH = H;
+      const crops = [];
+      for (let s = 0; s < nSeg; s++) {
+        const zc = T.z0 + (s + 0.5) * segL, ra = rot(zc), cx = riverX(zc) + dM;
+        let lo = Infinity; for (const [lx, lz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const [wx, wz] = toWorld(cx, zc, ra, lx * T.depth / 2, lz * segL / 2); lo = Math.min(lo, terrainH(wx, wz)); }
+        const bottom = lo - 0.6, hgt = H - bottom;
+        const geo = scaleBoxUV(new THREE.BoxGeometry(T.depth, hgt, segL + 0.02), T.depth, hgt, segL, 1.4);
+        const blk = new THREE.Mesh(geo, [wallM, wallM, fieldM[k % 2], wallM, wallM, wallM]);
+        blk.position.set(cx, bottom + hgt / 2, zc); blk.rotation.y = ra; blk.castShadow = blk.receiveShadow = true; scene.add(blk);
+        addFloor(cx, zc, T.depth / 2, segL / 2 + 0.01, ra, H);
+        for (let r = -1; r <= 1; r++) for (let c2 = 0; c2 < 3; c2++) {
+          const [wx, wz] = toWorld(cx, zc, ra, r * 0.95, -segL / 2 + 0.45 + c2 * (segL / 3));
+          crops.push([wx, Math.max(H, terrainH(wx, wz)), wz]);
+        }
+      }
+      plantCrops(k % 2 ? "maiz" : "papa", crops);
+    }
+    const zc = (T.z0 + T.z1) / 2, lx = riverX(zc) + T.d0 + 2.2;
+    marker("andenes", lx, firstH + 2.4, zc);
+    LOOKS.push({ id: "andenes", pos: { x: lx, z: zc }, r: 4.5, label: { es: "Observar los andenes", en: "Look at the terraces" }, focus: new THREE.Vector3(riverX(zc) + T.d0 - T.depth * 2.5, midH + 1, zc), dist: 15, up: 4 });
+  }
+
+  // 6) Puente colgante de cuerda y tablas, entre el pueblo y la otra orilla
+  {
+    const z = WP.bridgeZ, a = rot(z), cx = riverX(z), half = 8.6;
+    const [wx, wz] = toWorld(cx, z, a, -half, 0), [ex, ez] = toWorld(cx, z, a, half, 0);
+    const yDeck = Math.max(terrainH(wx, wz), terrainH(ex, ez), WATER(z) + 1.1) + 0.12;
+    const g = new THREE.Group(); g.position.set(cx, yDeck, z); g.rotation.y = a;
+    const sag = (x) => -0.16 * (1 - (x / half) ** 2);
+    const plankM = new THREE.MeshStandardMaterial({ color: "#8a6440", roughness: 0.9 });
+    for (let x = -half + 0.25; x <= half - 0.2; x += 0.56) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.07, 1.3), plankM); p.position.set(x, sag(x) - 0.04, 0); p.rotation.z = Math.sin(x * 3.1) * 0.015; g.add(p); }
+    for (const sz of [-0.7, 0.7]) {
+      const rail = new THREE.CatmullRomCurve3([-half - 0.3, -half / 2, 0, half / 2, half + 0.3].map((x) => new THREE.Vector3(x, 1.25 + sag(x) * 2.2, sz)));
+      g.add(new THREE.Mesh(new THREE.TubeGeometry(rail, 40, 0.035, 6), ropeM));
+      const low = new THREE.CatmullRomCurve3([-half, 0, half].map((x) => new THREE.Vector3(x, sag(x) - 0.02, sz)));
+      g.add(new THREE.Mesh(new THREE.TubeGeometry(low, 30, 0.03, 6), ropeM));
+      for (let x = -half + 0.8; x < half; x += 1.1) { const top = 1.25 + sag(x) * 2.2, bot = sag(x); const h = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, top - bot, 4), ropeM); h.position.set(x, (top + bot) / 2, sz); g.add(h); }
+      for (const ex2 of [-half - 0.3, half + 0.3]) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 2.4, 7), woodM); post.position.set(ex2, 0.4, sz); g.add(post);
+        const stone = new THREE.Mesh(rockGeo(), rockDecor); stone.scale.set(0.5, 0.35, 0.5); stone.position.set(ex2, -0.65, sz); g.add(stone);
+      }
+    }
+    scene.add(shadowed(g));
+    addFloor(cx, z, half + 0.6, 0.72, a, yDeck - 0.04);
+    for (const sx of [-1, 1]) for (const sz of [-0.7, 0.7]) { const [px, pz] = toWorld(cx, z, a, sx * (half + 0.3), sz); addCircle(px, pz, 0.18); }
+  }
+
+  // 7) Cartel de la cuenca a la entrada del valle (solo con los datos del Santa)
+  if (!window.ZONE) {
+    const c = document.createElement("canvas"); c.width = 1024; c.height = 560;
+    const k = c.getContext("2d");
+    k.fillStyle = "#5b3a24"; k.fillRect(0, 0, 1024, 560);
+    for (let n = 0; n < 90; n++) { k.fillStyle = `rgba(0,0,0,${Math.random() * 0.1})`; k.fillRect(0, Math.random() * 560, 1024, 2 + Math.random() * 3); }
+    k.strokeStyle = "#f2e2c0"; k.lineWidth = 10; k.strokeRect(18, 18, 988, 524);
+    k.textAlign = "center"; k.fillStyle = "#fff6e0"; k.font = "bold 150px 'Space Grotesk', Inter, sans-serif"; k.fillText("RÍO SANTA", 512, 200, 940);
+    k.fillStyle = "#ffd166"; k.font = "bold 50px Inter, sans-serif"; k.fillText("Callejón de Huaylas · Áncash, Perú", 512, 290, 940);
+    k.fillStyle = "#f2e2c0"; k.fillRect(90, 330, 844, 4);
+    k.font = "bold 44px Inter, sans-serif"; k.fillStyle = "#fff6e0";
+    k.textAlign = "left"; k.fillText("← Cordillera Negra", 70, 410); k.textAlign = "right"; k.fillText("Cordillera Blanca →", 954, 410);
+    k.textAlign = "center"; k.fillStyle = "#cfe8ff"; k.font = "600 40px Inter, sans-serif"; k.fillText("Huaraz · 3 052 m s. n. m.", 512, 490, 940);
+    const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
+    const { x, z } = WP.sign, y = terrainH(x, z), g = new THREE.Group();
+    const board = new THREE.Mesh(new THREE.BoxGeometry(4.6, 2.5, 0.12), [woodM, woodM, woodM, woodM, new THREE.MeshStandardMaterial({ map: tx, roughness: 0.8 }), woodM]); board.position.y = 2.75;
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(5.0, 0.12, 0.5), woodM); roof.position.set(0, 4.08, 0.05);
+    g.add(board, roof);
+    for (const s of [-1.95, 1.95]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 4.2, 8), woodM); post.position.set(s, 2.05, -0.1); g.add(post);
+      const base = new THREE.Mesh(rockGeo(), rockDecor); base.scale.set(0.45, 0.3, 0.45); base.position.set(s, 0.05, -0.1); g.add(base); addCircle(x + s * 0.8, z, 0.3); }
+    const sx = riverX(173) + 8, sz = 173;
+    g.position.set(x, y - 0.1, z); g.rotation.y = Math.atan2(sx - x, sz - z);
+    scene.add(shadowed(g)); addCircle(x, z, 0.4);
+  }
+}
+// El canal se llena o se vacía con la época (lluvias = 1, seca ≈ 0.3)
+function setAcequia(level) {
+  if (!acqWater) return;
+  acqLevel = level;
+  if (acqWater.mesh) { scene.remove(acqWater.mesh); acqWater.mesh.geometry.dispose(); }
+  const w = 0.12 + 0.28 * level, h = 0.06 + 0.2 * level;
+  acqWater.mesh = ribbon(ACQ_CH, -w, w, (x, z, i) => ACQ_CH[i].y + 0.02 + h, acqWater.mat, 1.6);
+  acqWater.mesh.receiveShadow = true; scene.add(acqWater.mesh);
+}
+// La laguna crece a medida que el glaciar retrocede (frac: 0 = primer año de la serie, 1 = hoy)
+function setLake(frac) {
+  if (!lakeWater) return;
+  const level = LAKE.rim - 0.15 - 0.85 * (1 - frac), r = LAKE.R * Math.sqrt(Math.max(0.05, 1 - (LAKE.rim - level) / 2.2));
+  lakeWater.position.set(LAKE.x, level, LAKE.z); lakeWater.scale.set(r, 1, r);
+}
+buildWaterLandscape();
+
 // Dentro de las casas: el cuadro y la pantalla
 OPEN_HOUSES.forEach((h) => LOOKS.push({ id: h.disc, pos: h.look.pos, r: 2.3, label: h.look.label, focus: h.look.focus, from: h.look.from }));
 
@@ -2218,6 +2591,7 @@ const groundAt = (yr) => {
   return a.find((q) => q[0] === y)[1];
 };
 function applyWater() {
+  setAcequia(season === "dry" ? 0.3 : 1);
   if (!GROUND || !GS) return;
   const gMean = avg(GROUND.annual.map((q) => q[1])), yrF = (riverYr == null ? gMean : groundAt(riverYr)) / gMean;
   const seaF = (season === "dry" ? GS.dry.mean : GS.wet.mean) / GS.all, ref = (GS.wet.mean / GS.all) * 1.15;
@@ -2289,6 +2663,7 @@ function renderFinale(animate) {
     const dT = (temp.now - temp.before) * frac;
     snowAlt = SNOW0 + dT * 154;     // ~154 m por °C (gradiente de 6.5 °C/km)
     paintTerrain();
+    setLake(frac);
     $("tmYear").textContent = yr;
     $("tmInfo").innerHTML = t("f_info", { dT: signed(dT, 1), m: fmt(dT * 154) });
     if (GROUND && GS) { riverYr = yr; applyWater(); }
@@ -2561,6 +2936,7 @@ function updateAnimals(dt, t) {
     if (r.t > 1) { scene.remove(r.r); ripples.splice(k, 1); }
   }
   for (const m of MARKERS) { m.m.position.y = m.y + Math.sin(t * 2 + m.y) * 0.25; m.m.rotation.y = t * 1.5; }
+  for (const f of ANIM) f(t, dt);
   for (const p of PICKUPS) if (!p.taken) {
     if (!p.flat) { p.mesh.rotation.y = t * 1.2; p.mesh.position.y = p.y + Math.sin(t * 2.4) * 0.06; }
     p.halo.material.opacity = 0.45 + 0.3 * Math.sin(t * 3); p.halo.scale.setScalar(1 + 0.15 * Math.sin(t * 3));
@@ -2647,5 +3023,8 @@ window.__game = {
   stations, player, inti, INTI, camera, inventory, found, PICKUPS, OPEN_HOUSES, ANIMALS, SPOTS, MIRADOR, PEAKS, LOOKS, hand,
   tp: (x, z, yaw) => { player.x = x; player.z = z; if (yaw != null) player.yaw = yaw; player.y = 0; },
   skipDialog: () => { while (dlg) { dlg.shown = 1e9; advanceDialog(); } },
+  // captura de una vista fija (para revisar el escenario en pruebas automáticas)
+  snap: (e, l) => { camera.position.set(...e); camera.lookAt(...l); updateSun(l[0], l[2]); renderer.render(scene, camera); return renderer.domElement.toDataURL("image/jpeg", 0.82); },
+  setLake: (f) => setLake(f), setAcequia: (v) => setAcequia(v),
   objective, interact, finale, discover, equip, groundHeight, terrainH, riverX,
 };
