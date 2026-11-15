@@ -19,6 +19,10 @@
 ![Idiomas](https://img.shields.io/badge/juego-ES%20%2F%20EN-16a34a)
 ![Build](https://img.shields.io/badge/paso%20de%20build-ninguno-lightgrey)
 
+### [Juega en línea](https://effortless-dragon-2387f1.netlify.app) &nbsp;·&nbsp; [Explorador de datos](https://effortless-dragon-2387f1.netlify.app/datos.html)
+
+[![Jugar en línea](https://img.shields.io/badge/jugar%20en%20l%C3%ADnea-Netlify-00C7B7?style=for-the-badge&logo=netlify&logoColor=white)](https://effortless-dragon-2387f1.netlify.app)
+
 <img src="docs/img/juego.png" alt="Pantalla de inicio del juego 3D Detective del Clima Andino" width="820">
 
 [Resumen](#resumen-del-proyecto) &nbsp;·&nbsp; [Reto](#el-reto) &nbsp;·&nbsp; [Lo construido](#lo-que-hemos-construido-hasta-ahora) &nbsp;·&nbsp; [Resultados](#qué-encontramos) &nbsp;·&nbsp; [Método](#método) &nbsp;·&nbsp; [Uso](#cómo-usarlo) &nbsp;·&nbsp; [Datos NASA](#datos-de-la-nasa-utilizados) &nbsp;·&nbsp; [Límites](#limitaciones)
@@ -186,6 +190,8 @@ y la pendiente de Sen es la mediana de todas las pendientes entre pares:
 
 ## Cómo usarlo
 
+**En línea, sin instalar nada:** [effortless-dragon-2387f1.netlify.app](https://effortless-dragon-2387f1.netlify.app) (juego) y [datos.html](https://effortless-dragon-2387f1.netlify.app/datos.html) (explorador de datos). Funciona mejor en el navegador de una laptop o computadora con WebGL; en celulares y tablets aparece un joystick en pantalla.
+
 <details open>
 <summary><b>Jugar (solo necesitas Python)</b></summary>
 
@@ -200,7 +206,7 @@ python -m http.server 8765 --bind 127.0.0.1 -d web
 | Juego | http://127.0.0.1:8765 (botón **EN/ES** arriba a la derecha; o agrega `?lang=en` / `?lang=es`) |
 | Explorador de datos | http://127.0.0.1:8765/datos.html |
 
-Three.js, las texturas, el cielo y el personaje están dentro de `web/`, así que funciona sin internet. Solo las fuentes tipográficas se cargan de Google Fonts. Pulsa `Ctrl+C` en la terminal para detener el servidor.
+Three.js, las texturas, el cielo y el personaje están dentro de `web/`, así que funciona sin internet. Solo las fuentes tipográficas (Google Fonts) y las imágenes satelitales del Laboratorio (NASA GIBS) necesitan conexión. Pulsa `Ctrl+C` en la terminal para detener el servidor.
 
 <img src="docs/img/explorador.png" alt="Explorador de datos con la serie anual de temperatura y su tendencia" width="820">
 
