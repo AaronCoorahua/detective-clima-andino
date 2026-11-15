@@ -1,4 +1,4 @@
-import { icon, glyph, COLORS } from "./icons.js";
+import { icon, glyph, COLORS } from "./icons.js?v=20261115f";
 
 const VARS = (window.CASE || { vars: [] }).vars;
 const $ = (id) => document.getElementById(id);

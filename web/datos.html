@@ -20,6 +20,14 @@
 html,body{margin:0;background:var(--bg);color:var(--text-primary);font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;}
 body{background:radial-gradient(1200px 500px at 10% -10%,rgba(57,135,229,.16),transparent 60%),var(--bg);min-height:100vh;}
 button,input{font:inherit;color:inherit;}
+/* barras de desplazamiento propias (nunca las nativas de Windows) */
+*{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.28) transparent;}
+::-webkit-scrollbar{width:8px;height:8px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.24);border-radius:99px;border:2px solid transparent;background-clip:padding-box;}
+::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.42);background-clip:padding-box;}
+::-webkit-scrollbar-corner{background:transparent;}
+
 button{cursor:pointer;}
 a{color:#8cc0ff;}
 .wrap{max-width:1180px;margin:0 auto;padding:20px 16px 60px;}
@@ -174,7 +182,7 @@ tr.hit td{background:rgba(250,178,25,.10);}
 
   <p class="foot" id="foot"></p>
 </div>
-<script src="data.js"></script>
-<script type="module" src="datos.js"></script>
+<script src="data.js?v=20261115f"></script>
+<script type="module" src="datos.js?v=20261115f"></script>
 </body>
 </html>

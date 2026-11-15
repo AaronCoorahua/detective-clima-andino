@@ -1,6 +1,7 @@
 import * as THREE from "./vendor/three.module.js";
-import { icon, glyph, avatar, COLORS } from "./icons.js";
-import { GLTFLoader } from "./vendor/addons/loaders/GLTFLoader.js";
+import { icon, glyph, avatar, COLORS } from "./icons.js?v=20261115f";
+import { createAudio } from "./audio.js?v=20261115f";
+import { buildInti, buildCamelid, buildCondor, buildVizcacha, buildPuya, buildQuenua, buildTool, heartSprite, weave } from "./actors.js?v=20261115f";
 import { mergeGeometries, mergeVertices } from "./vendor/addons/utils/BufferGeometryUtils.js";
 
 const CASE = window.CASE || { vars: [] };
@@ -40,21 +41,35 @@ const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
-const Z_MIN = -150, Z_MAX = 190;
+const Z_MIN = -190, Z_MAX = 190;
 const riverX = (z) => Math.sin(z * 0.012) * 18 + Math.sin(z * 0.031 + 1) * 5;
 const riverDX = (z) => Math.cos(z * 0.012) * 0.216 + Math.cos(z * 0.031 + 1) * 0.155;
 const floorY = (z) => 6 + (z - Z_MIN) * 0.015;
+
+// Anchura del fondo del valle a cada lado del río: se abre en la pampa de las llamas,
+// la quebrada de las queñuas, el pueblo y la terraza de la caseta.
+const bump = (z, a, b, m = 14) => smooth(a - m, a, z) * (1 - smooth(b, b + m, z));
+const eastW = (z) => 13 + 30 * bump(z, 52, 110) + 34 * bump(z, -12, 30);
+const westW = (z) => 13 + 26 * smooth(118, 134, z) * (1 - smooth(182, 196, z)) + 22 * bump(z, -92, -56);
+
+// Huascarán: el macizo más alto, con sus dos cumbres (Sur, la mayor, y Norte), frente al mirador
+const HUAS = { x: Math.sin(166 * 0.012) * 18 + Math.sin(166 * 0.031 + 1) * 5 + 104, z: 166 };
+function huascaran(x, z) {
+  const dS = Math.hypot(x - HUAS.x, z - (HUAS.z + 9)), dN = Math.hypot(x - HUAS.x - 3, z - (HUAS.z - 10)), dc = Math.hypot(x - HUAS.x, z - HUAS.z);
+  const peak = (d, h, r) => h * Math.pow(Math.max(0, 1 - d / r), 1.6);
+  return Math.max(peak(dS, 82, 46), peak(dN, 70, 40)) + peak(dc, 28, 80);
+}
 
 function terrainH(x, z) {
   const d = x - riverX(z), ad = Math.abs(d), f = floorY(z);
   let h = f + ad * 0.08 + fbm(x * 0.05, z * 0.05) * 1.4 * smooth(4, 12, ad);
   h -= 1.7 * Math.exp(-(d * d) / 18);
   if (d > 0) {
-    const t = smooth(13, 62, d);
+    const e0 = eastW(z), t = smooth(e0, e0 + 49, d);
+    h += huascaran(x, z);
     h += t * (26 + 52 * ridged(x * 0.017, z * 0.017) + 9 * fbm(x * 0.06, z * 0.06));
   } else {
-    const town = smooth(118, 134, z) * (1 - smooth(182, 196, z)), w0 = 13 + 26 * town;
-    const t = smooth(w0, w0 + 42, -d);
+    const w0 = westW(z), t = smooth(w0, w0 + 42, -d);
     h += t * (12 + 17 * fbm(x * 0.025 + 7, z * 0.025));
   }
   h += smooth(198, 300, z) * (58 + 30 * fbm(x * 0.03 + 2, z * 0.03)) * (0.6 + 0.4 * smooth(0, 30, ad));
@@ -286,19 +301,19 @@ function scatter() {
     if (alt < 3750 && Math.abs(d) < 45 && roll < 0.45 && n.euc < N.euc) {
       const sc = 0.75 + rnd() * 0.6; q.setFromAxisAngle(up, rnd() * 6.28);
       m.compose(p.set(x, y - 0.2, z), q, s.set(sc, sc * (0.9 + rnd() * 0.35), sc));
-      eTrunk.setMatrixAt(n.euc, m); eCrown.setMatrixAt(n.euc, m);
+      eTrunk.setMatrixAt(n.euc, m); eCrown.setMatrixAt(n.euc, m); addCircle(x, z, 0.45 * sc);
       eCrown.setColorAt(n.euc, col.setHSL(0.25 + rnd() * 0.06, 0.32 + rnd() * 0.12, 0.11 + rnd() * 0.05)); n.euc++;
     } else if (alt < 4000 && roll < 0.7 && n.pine < N.pine) {
       const sc = 0.7 + rnd() * 0.55; q.setFromAxisAngle(up, rnd() * 6.28);
       m.compose(p.set(x, y - 0.2, z), q, s.set(sc, sc, sc));
-      pTrunk.setMatrixAt(n.pine, m); pCrown.setMatrixAt(n.pine, m);
+      pTrunk.setMatrixAt(n.pine, m); pCrown.setMatrixAt(n.pine, m); addCircle(x, z, 0.35 * sc);
       pCrown.setColorAt(n.pine, col.setHSL(0.3 + rnd() * 0.04, 0.38, 0.1 + rnd() * 0.04)); n.pine++;
     } else if (alt > 3700 && alt < 4700 && roll < 0.92 && n.ichu < N.ichu) {   // ichu: paja de la puna
       const sc = 0.6 + rnd() * 0.8; q.setFromAxisAngle(up, rnd() * 6.28);
       m.compose(p.set(x, y - 0.1, z), q, s.set(sc, sc * (0.8 + rnd() * 0.6), sc)); ichu.setMatrixAt(n.ichu++, m);
     } else if (n.rock < N.rock && alt < 4200 && Math.abs(d) < 45) {
       const sc = 0.4 + rnd() * 1.6; q.setFromEuler(new THREE.Euler(rnd() * 3, rnd() * 6, rnd() * 3));
-      m.compose(p.set(x, y + sc * 0.15, z), q, s.set(sc * 1.4, sc * 0.8, sc * 1.1)); rocks.setMatrixAt(n.rock++, m);
+      m.compose(p.set(x, y + sc * 0.15, z), q, s.set(sc * 1.4, sc * 0.8, sc * 1.1)); rocks.setMatrixAt(n.rock++, m); addCircle(x, z, sc * 1.15);
     }
   }
   eTrunk.count = eCrown.count = n.euc; pTrunk.count = pCrown.count = n.pine; rocks.count = n.rock; ichu.count = n.ichu;
@@ -370,92 +385,243 @@ function buildHouses() {
     g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     g.position.set(x, y0, z);
     g.rotation.y = Math.PI / 2 + (rnd() - 0.5) * 0.25;   // la fachada mira al río
+    addBox(x, z, w / 2 + 0.15, d / 2 + 0.15, g.rotation.y);
     HOUSES.push(g);
   }
 }
 
 // =====================================================================
-// Inti, el guardián del río: personaje animado con chullo y poncho tejidos
+// Inti, el guardián del río (personaje ilustrado)
 // =====================================================================
-function weave(colors, stripes, w = 256, h = 256) {
-  const c = document.createElement("canvas"); c.width = w; c.height = h;
-  const g = c.getContext("2d");
-  g.fillStyle = colors[0]; g.fillRect(0, 0, w, h);
-  stripes.forEach(([y, hh, color, zig]) => {
-    g.fillStyle = color; g.fillRect(0, y, w, hh);
-    if (zig) { g.fillStyle = zig; for (let x = 0; x < w; x += 16) { g.beginPath(); g.moveTo(x, y + hh); g.lineTo(x + 8, y); g.lineTo(x + 16, y + hh); g.closePath(); g.fill(); } }
-  });
-  for (let k = 0; k < 1800; k++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.08})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 1); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.x = 3;
-  return t;
-}
-const inti = new THREE.Group();
-const INTI = { mixer: null, agree: null, head: null, spine: null, hat: null, poncho: null, qHead: null, qSpine: null };
+const INTI = buildInti();
+const inti = INTI.group;
 {
   const z = 168, x = riverX(z) + 7;
   inti.position.set(x, terrainH(x, z), z);
+  inti.scale.setScalar(1.15); INTI.headTop *= 1.15;
   scene.add(inti);
-  const ponchoTex = weave(["#b8321f"], [[30, 14, "#f2b632"], [44, 22, "#1f7a4d", "#f2e6c9"], [66, 14, "#f2b632"], [150, 12, "#f2b632"], [162, 26, "#3b2a6b", "#f2e6c9"], [188, 12, "#f2b632"]]);
-  const hatTex = weave(["#5b2d8e"], [[60, 18, "#f2b632", "#d63a4a"], [120, 20, "#ffffff", "#1f7a4d"], [180, 16, "#d63a4a"]]);
-  const lathe = (pts, mat) => new THREE.Mesh(new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), 28), mat);
-  INTI.poncho = lathe([[0.1, 0.06], [0.2, 0.02], [0.33, -0.08], [0.4, -0.3], [0.44, -0.56], [0.45, -0.66]],
-    new THREE.MeshStandardMaterial({ map: ponchoTex, roughness: 0.95, side: THREE.DoubleSide }));
-  const hat = new THREE.Group();
-  const knit = new THREE.MeshStandardMaterial({ map: hatTex, roughness: 1, side: THREE.DoubleSide });
-  const dome = lathe([[0.122, 0.0], [0.128, 0.06], [0.118, 0.14], [0.09, 0.21], [0.05, 0.26], [0.0, 0.28]], knit);
-  const flapGeo = new THREE.PlaneGeometry(0.075, 0.13);
-  const f1 = new THREE.Mesh(flapGeo, knit); f1.position.set(-0.122, -0.06, 0.0); f1.rotation.y = Math.PI / 2;
-  const f2 = f1.clone(); f2.position.x = 0.122;
-  const pom = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10), new THREE.MeshStandardMaterial({ color: "#f2b632", roughness: 1 })); pom.position.y = 0.3;
-  hat.add(dome, f1, f2, pom);
-  INTI.hat = hat;
-  // Cara simple que sigue a la cabeza: ojos, cejas y sonrisa
-  const face = new THREE.Group();
-  const white = new THREE.MeshStandardMaterial({ color: "#f6f1ea", roughness: 0.4 }), dark = new THREE.MeshStandardMaterial({ color: "#1a120c", roughness: 0.5 });
-  for (const sx of [-0.036, 0.036]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.021, 12, 10), white); eye.position.set(sx, 0.1, 0.124); eye.scale.z = 0.55;
-    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.011, 10, 8), dark); pupil.position.set(sx, 0.099, 0.134);
-    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.007, 0.008), dark); brow.position.set(sx, 0.128, 0.126); brow.rotation.z = sx > 0 ? -0.12 : 0.12;
-    face.add(eye, pupil, brow);
-  }
-  const smile = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.0045, 6, 16, Math.PI), dark); smile.position.set(0, 0.052, 0.128); smile.rotation.z = Math.PI;
-  face.add(smile);
-  INTI.face = face; scene.add(face);
-  [INTI.poncho, ...hat.children].forEach((o) => { o.castShadow = true; });
-  scene.add(INTI.poncho, hat);
-  new GLTFLoader(manager).load("assets/models/Xbot.glb", (g) => {
-    const model = g.scene;
-    model.traverse((o) => {
-      if (!o.isMesh) return;
-      o.castShadow = true; o.receiveShadow = true;
-      o.material = new THREE.MeshStandardMaterial(/Joints/i.test(o.material.name) ? { color: "#2b2433", roughness: 0.85 } : { color: "#8d5b3c", roughness: 0.6 });
-    });
-    inti.add(model);
-    inti.updateMatrixWorld(true);
-    const find = (re) => { let r = null; model.traverse((o) => { if (!r && o.isBone && re.test(o.name)) r = o; }); return r; };
-    INTI.head = find(/Head$/); INTI.spine = find(/Spine2$/);
-    const qInv = (b) => b.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(inti.getWorldQuaternion(new THREE.Quaternion()));
-    INTI.qHead = qInv(INTI.head); INTI.qSpine = qInv(INTI.spine);
-    INTI.mixer = new THREE.AnimationMixer(model);
-    const clip = (n) => g.animations.find((a) => a.name === n);
-    INTI.mixer.clipAction(clip("idle")).play();
-    const agree = clip("agree").clone(); THREE.AnimationUtils.makeClipAdditive(agree);
-    INTI.agree = INTI.mixer.clipAction(agree); INTI.agree.setEffectiveWeight(0); INTI.agree.play();
-  });
-}
-const _v = new THREE.Vector3(), _q = new THREE.Quaternion();
-function updateInti(dt, talking) {
-  if (!INTI.mixer) return;
-  INTI.agree.setEffectiveWeight(lerp(INTI.agree.getEffectiveWeight(), talking ? 1 : 0, Math.min(1, dt * 4)));
-  INTI.mixer.update(dt);
-  inti.updateMatrixWorld(true);
-  INTI.head.getWorldPosition(_v); INTI.hat.quaternion.copy(INTI.head.getWorldQuaternion(_q).multiply(INTI.qHead));
-  INTI.hat.position.copy(_v).add(new THREE.Vector3(0, 0.1, 0.01).applyQuaternion(INTI.hat.quaternion));
-  INTI.face.quaternion.copy(INTI.hat.quaternion); INTI.face.position.copy(_v);
-  INTI.spine.getWorldPosition(_v); INTI.poncho.quaternion.copy(INTI.spine.getWorldQuaternion(_q).multiply(INTI.qSpine));
-  INTI.poncho.position.copy(_v).add(new THREE.Vector3(0, 0.12, 0).applyQuaternion(INTI.poncho.quaternion));
 }
 const clouds = [];
+
+// =====================================================================
+// Colisiones y superficies caminables (puente, pisos de las casas)
+// =====================================================================
+const CELL = 10, GRID = new Map(), FLOORS = [], DYN = [];
+const cellKey = (i, j) => (i * 73856093) ^ (j * 19349663);
+function gridAdd(o, x, z, r) {
+  for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++)
+    for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++) {
+      const k = cellKey(i, j); if (!GRID.has(k)) GRID.set(k, []); GRID.get(k).push(o);
+    }
+}
+function addCircle(x, z, r) { gridAdd({ x, z, r }, x, z, r); }
+function addBox(cx, cz, hw, hd, rot) { gridAdd({ cx, cz, hw, hd, c: Math.cos(rot), s: Math.sin(rot), box: true }, cx, cz, Math.hypot(hw, hd)); }
+function addFloor(cx, cz, hw, hd, rot, y) { FLOORS.push({ cx, cz, hw, hd, c: Math.cos(rot), s: Math.sin(rot), y }); }
+const toLocal = (o, x, z) => { const dx = x - o.cx, dz = z - o.cz; return [dx * o.c - dz * o.s, dx * o.s + dz * o.c]; };
+const insideBox = (o, x, z, m = 0) => { const [lx, lz] = toLocal(o, x, z); return Math.abs(lx) <= o.hw + m && Math.abs(lz) <= o.hd + m; };
+function floorAt(x, z) { let y = -Infinity; for (const f of FLOORS) if (insideBox(f, x, z)) y = Math.max(y, f.y); return y; }
+function groundHeight(x, z) { return Math.max(terrainH(x, z), floorAt(x, z)); }
+// local -> mundo para un objeto girado en Y
+const toWorld = (x, z, rot, lx, lz) => [x + lx * Math.cos(rot) + lz * Math.sin(rot), z - lx * Math.sin(rot) + lz * Math.cos(rot)];
+function collide(p, r) {
+  const list = GRID.get(cellKey(Math.floor(p.x / CELL), Math.floor(p.z / CELL)));
+  for (const o of list ? list.concat(DYN) : DYN) {
+    if (o.box) {
+      const [lx, lz] = toLocal(o, p.x, p.z);
+      const qx = clamp(lx, -o.hw, o.hw), qz = clamp(lz, -o.hd, o.hd);
+      const dx = lx - qx, dz = lz - qz, d = Math.hypot(dx, dz);
+      if (d >= r) continue;
+      let px, pz;
+      if (d > 1e-5) { px = (dx / d) * (r - d); pz = (dz / d) * (r - d); }
+      else { const ox = o.hw - Math.abs(lx), oz = o.hd - Math.abs(lz); if (ox < oz) { px = Math.sign(lx || 1) * (ox + r); pz = 0; } else { px = 0; pz = Math.sign(lz || 1) * (oz + r); } }
+      p.x += px * o.c + pz * o.s; p.z += -px * o.s + pz * o.c;
+    } else {
+      const dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz), m = o.r + r;
+      if (d < m && d > 1e-5) { p.x += (dx / d) * (m - d); p.z += (dz / d) * (m - d); }
+    }
+  }
+}
+
+// =====================================================================
+// Casas que se pueden abrir: paredes huecas, puerta automática e interior
+// =====================================================================
+function pictureTexture() {   // dibujo: el mismo nevado antes y ahora
+  const c = document.createElement("canvas"); c.width = 512; c.height = 256;
+  const g = c.getContext("2d");
+  g.fillStyle = "#6b4a2f"; g.fillRect(0, 0, 512, 256);
+  [[16, 1990, 0.62], [264, 2024, 0.32]].forEach(([x0, year, cap]) => {
+    const sky = g.createLinearGradient(0, 16, 0, 220); sky.addColorStop(0, "#7fb4e6"); sky.addColorStop(1, "#d8e8f5");
+    g.fillStyle = sky; g.fillRect(x0, 16, 232, 200);
+    g.fillStyle = "#7a6a5c"; g.beginPath(); g.moveTo(x0, 216); g.lineTo(x0 + 116, 46); g.lineTo(x0 + 232, 216); g.fill();
+    g.fillStyle = "#ffffff"; g.beginPath(); g.moveTo(x0 + 116, 46);
+    g.lineTo(x0 + 116 - 116 * cap, 46 + 170 * cap); g.lineTo(x0 + 116 + 116 * cap, 46 + 170 * cap); g.fill();
+    g.fillStyle = "#5c8a3a"; g.fillRect(x0, 200, 232, 16);
+    g.fillStyle = "#1b1b1b"; g.font = "bold 26px Inter, sans-serif"; g.fillText(String(year), x0 + 10, 244);
+  });
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const OPEN_HOUSES = [];
+function signTexture(line1, line2) {
+  const c = document.createElement("canvas"); c.width = 512; c.height = 256;
+  const g = c.getContext("2d");
+  g.fillStyle = "#6f4728"; g.fillRect(0, 0, 512, 256);
+  for (let k = 0; k < 60; k++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.12})`; g.fillRect(0, Math.random() * 256, 512, 2); }
+  g.strokeStyle = "#f2e2c0"; g.lineWidth = 8; g.strokeRect(14, 14, 484, 228);
+  g.textAlign = "center"; g.fillStyle = "#fff6e0"; g.font = "bold 54px 'Space Grotesk', Inter, sans-serif"; g.fillText(line1, 256, 112, 450);
+  g.fillStyle = "#ffd166"; g.font = "bold 44px 'Space Grotesk', Inter, sans-serif"; g.fillText(line2, 256, 190, 450);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function screenTexture() {   // pantalla de la caseta: temperatura anual real del valle (MERRA-2)
+  const c = document.createElement("canvas"); c.width = 512; c.height = 300;
+  const g = c.getContext("2d");
+  g.fillStyle = "#0b1626"; g.fillRect(0, 0, 512, 300);
+  g.fillStyle = "#7dd3fc"; g.font = "bold 24px Inter, sans-serif"; g.fillText("Temperatura del valle · NASA", 22, 38);
+  const v = VARS.find((x) => x.id === "temp");
+  if (v) {
+    const pts = v.annual, ys = pts.map((p) => p[1]), lo = Math.min(...ys), hi = Math.max(...ys);
+    const X = (i) => 30 + (i / (pts.length - 1)) * 452, Y = (y) => 250 - ((y - lo) / (hi - lo)) * 170;
+    g.strokeStyle = "rgba(255,255,255,.12)"; g.lineWidth = 1;
+    for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(30, 80 + k * 56); g.lineTo(482, 80 + k * 56); g.stroke(); }
+    g.strokeStyle = "#ff7a59"; g.lineWidth = 4; g.lineJoin = "round"; g.beginPath();
+    pts.forEach((p, i) => (i ? g.lineTo(X(i), Y(p[1])) : g.moveTo(X(i), Y(p[1])))); g.stroke();
+    g.fillStyle = "#cbd5e1"; g.font = "20px Inter, sans-serif"; g.fillText(String(v.start), 30, 284); g.textAlign = "right"; g.fillText(String(v.end), 482, 284);
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function buildOpenHouse({ x, z, rot, w = 6, d = 5, h = 2.7, wall = "#f4efe6", zoc = "#9b4a32", name, disc, sign, kind = "home" }) {
+  const T = 0.18, doorX = -w * 0.15, doorW = 1.3, doorH = 2.1;
+  const L2W = (lx, lz) => toWorld(x, z, rot, lx, lz);
+  const groundAt = (lx, lz) => terrainH(...L2W(lx, lz));
+  const corners = [[-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2]].map(([a, b]) => groundAt(a, b));
+  const floorY = Math.max(...corners) + 0.22, low = Math.min(...corners) - 0.3;
+  const W3 = (lx, ly, lz) => { const [wx, wz] = L2W(lx, lz); return new THREE.Vector3(wx, floorY + ly, wz); };
+  const g = new THREE.Group(); g.position.set(x, floorY, z); g.rotation.y = rot;
+  const wallM = new THREE.MeshStandardMaterial({ map: TX.wall, normalMap: TX.wallN, roughness: 0.92, color: wall, side: THREE.DoubleSide });
+  const zocM = new THREE.MeshStandardMaterial({ map: TX.wall, normalMap: TX.wallN, roughness: 0.9, color: zoc });
+  const stone = new THREE.MeshStandardMaterial({ map: TX.rock, normalMap: TX.rockN, roughness: 0.95, color: "#e2dacf" });
+  const wood = new THREE.MeshStandardMaterial({ color: "#7a5032", roughness: 0.8 }), darkWood = new THREE.MeshStandardMaterial({ color: "#4a2f1d", roughness: 0.8 });
+  const baseH = floorY - low;
+  const base = new THREE.Mesh(scaleBoxUV(new THREE.BoxGeometry(w + 0.3, baseH, d + 0.3), w, baseH, d, 1.6), zocM); base.position.y = -baseH / 2 - 0.02;
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(w - 0.1, 0.04, d - 0.1), new THREE.MeshStandardMaterial({ color: "#8a5a36", roughness: 0.85 }));
+  g.add(base, floor);
+  const solids = [];
+  const wallPiece = (cx, cz, sx, sz, sy = h, y0 = 0) => {
+    const m = new THREE.Mesh(scaleBoxUV(new THREE.BoxGeometry(sx, sy, sz), sx, sy, sz, 2.4), wallM); m.position.set(cx, y0 + sy / 2, cz); g.add(m);
+    if (y0 < 1) solids.push([cx, cz, sx / 2, sz / 2]);
+  };
+  wallPiece(0, -d / 2 + T / 2, w, T);
+  wallPiece(-w / 2 + T / 2, 0, T, d); wallPiece(w / 2 - T / 2, 0, T, d);
+  const aL = doorX - doorW / 2 + w / 2, bR = w / 2 - (doorX + doorW / 2);
+  wallPiece(-w / 2 + aL / 2, d / 2 - T / 2, aL, T); wallPiece(doorX + doorW / 2 + bR / 2, d / 2 - T / 2, bR, T);
+  wallPiece(doorX, d / 2 - T / 2, doorW, T, h - doorH, doorH);
+  const ceil = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, d), new THREE.MeshStandardMaterial({ color: "#d9c7ab", roughness: 0.9 })); ceil.position.y = h;
+  const rh = 1.3, roof = new THREE.Mesh(gableRoof(w, d, rh, 0.5), new THREE.MeshStandardMaterial({ map: TX.roof, normalMap: TX.roofN, roughness: 0.8, color: "#e9b9a0", side: THREE.DoubleSide }));
+  roof.position.y = h; const ends = new THREE.Mesh(gableEnds(w, d, rh), wallM); ends.position.y = h;
+  g.add(ceil, roof, ends);
+  // puerta con bisagra (queda entreabierta para invitar a pasar) y farol encendido
+  const hinge = new THREE.Group(); hinge.position.set(doorX - doorW / 2, 0, d / 2 - T / 2);
+  const door = new THREE.Mesh(new THREE.BoxGeometry(doorW, doorH, 0.07), darkWood); door.position.set(doorW / 2, doorH / 2, 0);
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), new THREE.MeshStandardMaterial({ color: "#d9b25a", metalness: 0.8, roughness: 0.3 })); knob.position.set(doorW - 0.15, doorH / 2, 0.06);
+  hinge.add(door, knob); g.add(hinge);
+  const lantern = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.3, 0.2), new THREE.MeshStandardMaterial({ color: "#ffd27a", emissive: "#ffb347", emissiveIntensity: 2.2 }));
+  lantern.position.set(doorX + doorW / 2 + 0.4, 2.0, d / 2 + 0.14);
+  const lanternCap = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.14, 4), darkWood); lanternCap.position.set(doorX + doorW / 2 + 0.4, 2.22, d / 2 + 0.14); lanternCap.rotation.y = Math.PI / 4;
+  g.add(lantern, lanternCap);
+  // ventanas exteriores
+  const frameM = new THREE.MeshStandardMaterial({ color: "#2f5f8a", roughness: 0.6 }), glassM = new THREE.MeshStandardMaterial({ color: "#9cc4e6", roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.55 });
+  for (const sx of [-1, 1]) {
+    const f = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.95, 0.95), frameM); f.position.set(sx * (w / 2 + 0.01), 1.45, -0.5);
+    const gl = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.72, 0.72), glassM); gl.position.set(sx * (w / 2 + 0.02), 1.45, -0.5);
+    g.add(f, gl);
+  }
+  // escalera de piedra con barandas: se sube solo por el frente
+  const sw = doorW / 2 + 0.35, landD = 1.2, run = 0.36, rise = 0.19;
+  const slab = (zc, depth, topY) => {
+    const bottom = Math.min(low, groundAt(doorX, zc) - 0.3), hgt = topY - bottom;
+    const m = new THREE.Mesh(scaleBoxUV(new THREE.BoxGeometry(sw * 2, hgt, depth), sw * 2, hgt, depth, 1.8), stone); m.position.set(doorX, topY - floorY - hgt / 2, zc); g.add(m);
+    const [wx, wz] = L2W(doorX, zc); addFloor(wx, wz, sw, depth / 2, rot, topY);
+  };
+  slab(d / 2 + landD / 2, landD, floorY);
+  let steps = 0, zEnd = d / 2 + landD;
+  for (; steps < 20; steps++) {
+    const zc = zEnd + run / 2, top = floorY - (steps + 1) * rise;
+    if (top <= groundAt(doorX, zc) + 0.08) break;
+    slab(zc, run + 0.02, top); zEnd += run;
+  }
+  if (steps >= 2) {
+    const yA = 0.95, yB = -steps * rise + 0.95, zA = d / 2 + landD, len = Math.hypot(zEnd - zA, yA - yB);
+    for (const side of [-1, 1]) {
+      const lx = doorX + side * (sw + 0.05);
+      const top = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, landD), wood); top.position.set(lx, yA, d / 2 + landD / 2);
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, len), wood); rail.position.set(lx, (yA + yB) / 2, (zA + zEnd) / 2); rail.rotation.x = Math.atan2(yA - yB, zEnd - zA);
+      g.add(top, rail);
+      for (const [pz, py] of [[d / 2 + 0.08, 0], [zA, 0], [(zA + zEnd) / 2, -steps * rise / 2], [zEnd, -steps * rise]]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.0, 0.09), wood); post.position.set(lx, py + 0.47, pz); g.add(post);
+      }
+      const [wx, wz] = L2W(lx, (d / 2 + zEnd) / 2); addBox(wx, wz, 0.07, (zEnd - d / 2) / 2, rot);
+    }
+  }
+  // letrero de madera al pie de la escalera
+  if (sign) {
+    const sx = doorX + sw + 1.1, sz = zEnd + 0.4, gy = groundAt(sx, sz) - floorY;
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 1.9, 8), darkWood); post.position.set(sx, gy + 0.95, sz);
+    const tex = signTexture(sign[0], sign[1]);
+    const board = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.75, 0.06), [wood, wood, wood, wood, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 })]);
+    board.position.set(sx, gy + 1.75, sz + 0.1);
+    g.add(post, board);
+    const [wx, wz] = L2W(sx, sz); addCircle(wx, wz, 0.2);
+  }
+  // interior
+  const lamp = new THREE.PointLight("#ffd9a8", 7, 9, 1.6); lamp.position.set(0, h - 0.5, 0); g.add(lamp);
+  const table = new THREE.Group(); table.position.set(w * 0.2, 0, -d / 2 + T + 0.55);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.07, 0.8), wood); top.position.y = 0.78; table.add(top);
+  for (const [lx, lz] of [[-0.67, -0.33], [0.67, -0.33], [-0.67, 0.33], [0.67, 0.33]]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.78, 0.07), wood); l.position.set(lx, 0.39, lz); table.add(l); }
+  g.add(table); solids.push([table.position.x, table.position.z, 0.78, 0.44]);
+  let look, itemSpot = null;
+  if (kind === "home") {
+    const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.05, 1.6), wood); shelf.position.set(-w / 2 + T + 0.2, 1.5, -0.4); g.add(shelf);
+    ["#b4532a", "#2f5f8a", "#d9b25a"].forEach((c, k) => { const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 0.24, 14), new THREE.MeshStandardMaterial({ color: c, roughness: 0.7 })); pot.position.set(-w / 2 + T + 0.2, 1.65, -0.9 + k * 0.5); g.add(pot); });
+    const px = -w * 0.2, pic = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.85), new THREE.MeshStandardMaterial({ map: pictureTexture(), roughness: 0.8 })); pic.position.set(px, 1.6, -d / 2 + T + 0.01); g.add(pic);
+    const rug = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.4), new THREE.MeshStandardMaterial({ map: weave(["#c23b22"], [[40, 30, "#f2b632", "#1f6f4a"], [120, 30, "#2d2a6e", "#f6ead2"], [200, 30, "#f2b632", "#c23b22"]], 256, 256, 1), roughness: 1 }));
+    rug.rotation.x = -Math.PI / 2; rug.position.set(-0.6, 0.025, 0.5); g.add(rug);
+    // banca junto a la pared: debajo se esconde una herramienta
+    const bx = w / 2 - T - 0.32, bz = 0.75, bench = new THREE.Group(); bench.position.set(bx, 0, bz);
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.07, 1.5), wood); seat.position.y = 0.5;
+    const back = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.5, 1.5), wood); back.position.set(0.22, 0.8, 0);
+    bench.add(seat, back);
+    for (const lz of [-0.68, 0.68]) for (const lx of [-0.2, 0.2]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.5, 0.06), wood); l.position.set(lx, 0.25, lz); bench.add(l); }
+    g.add(bench);
+    itemSpot = W3(bx - 0.36, 0.17, bz);
+    look = { pos: W3(px, 0, -d / 2 + 1.2), focus: W3(px, 1.36, -d / 2 + T), from: W3(px, 1.5, -d / 2 + T + 1.6), label: "Mirar el cuadro" };
+  } else {
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.88), new THREE.MeshBasicMaterial({ map: screenTexture() })); scr.position.set(table.position.x, 1.55, -d / 2 + T + 0.05);   // por delante del marco
+    const bezel = new THREE.Mesh(new THREE.BoxGeometry(1.62, 1.0, 0.05), new THREE.MeshStandardMaterial({ color: "#111827", roughness: 0.4 })); bezel.position.set(table.position.x, 1.55, -d / 2 + T + 0.005);
+    g.add(bezel, scr);
+    [["#e8eef3", -0.5], ["#f2b632", -0.1], ["#2f5f8a", 0.35]].forEach(([c, ox]) => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.2, 0.3), new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 })); b.position.set(table.position.x + ox, 0.92, table.position.z); g.add(b); });
+    const stool = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.2, 0.5, 14), wood); stool.position.set(-w * 0.22, 0.25, 0.1); g.add(stool); solids.push([stool.position.x, stool.position.z, 0.2, 0.2]);
+    look = { pos: W3(table.position.x, 0, -d / 2 + 1.5), focus: W3(table.position.x, 1.32, -d / 2 + T), from: W3(table.position.x, 1.46, -d / 2 + T + 1.6), label: "Revisar la pantalla" };
+  }
+  g.traverse((o) => { if (o.isMesh) { o.castShadow = o !== floor; o.receiveShadow = true; } });
+  scene.add(g);
+  for (const [cx, cz, hw, hd] of solids) { const [wx, wz] = L2W(cx, cz); addBox(wx, wz, hw, hd, rot); }
+  addFloor(x, z, w / 2 - 0.05, d / 2 - 0.05, rot, floorY);
+  const P = (lx, lz) => { const [px, pz] = L2W(lx, lz); return { x: px, z: pz }; };
+  const house = {
+    name, disc, group: g, hinge, open: 0, target: 0, look, itemSpot, floorY, steps,
+    door: P(doorX, d / 2), outside: P(doorX, zEnd + 1.8), inside: P(doorX, d / 2 - 1.3), center: { x, z },
+    tagAnchor: new THREE.Vector3(x, floorY + h + rh + 0.9, z),
+    inner: { cx: x, cz: z, hw: w / 2 - T, hd: d / 2 - T, c: Math.cos(rot), s: Math.sin(rot) },
+  };
+  OPEN_HOUSES.push(house);
+  return house;
+}
+buildOpenHouse({ x: riverX(126) - 21, z: 126, rot: Math.PI / 2, name: "Casa de la familia Quispe", disc: "casa", sign: ["Familia Quispe", "¡Pase, está abierto!"], kind: "home" });
+buildOpenHouse({ x: riverX(-74) - 27, z: -74, rot: Math.PI / 2, w: 5, d: 4.2, h: 2.6, wall: "#e3eaf0", zoc: "#2f5f8a", name: "Caseta de monitoreo", disc: "caseta", sign: ["Caseta de monitoreo", "Abierta · sube"], kind: "lab" });
+
+// Lugares para explorar (se reservan antes de sembrar árboles)
+const POI_AT = (dz, z) => ({ x: riverX(z) + dz, z });
+const SPOTS = { puya: POI_AT(40, 84), quenua: POI_AT(36, 10), choza: POI_AT(-21, 96), mirador: POI_AT(-50, 158), hito: POI_AT(8, -100), rocas: POI_AT(3.3, -105) };
+
 buildHouses();
 
 // =====================================================================
@@ -469,6 +635,14 @@ const LAYOUT = {
   runoff: { side: 0, prop: "bridge" },
 };
 const stations = [];
+function beamMat(color) {   // haz de luz que se desvanece al tocar el suelo y hacia arriba
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    uniforms: { uColor: { value: new THREE.Color(color) }, uOpacity: { value: 0.16 } },
+    vertexShader: "varying float vH; void main(){ vH = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: "uniform vec3 uColor; uniform float uOpacity; varying float vH; void main(){ float a = smoothstep(-35.0, -26.0, vH) * (1.0 - smoothstep(8.0, 35.0, vH)); gl_FragColor = vec4(uColor, a * uOpacity); }",
+  });
+}
 const glow = (c, o = 0.25) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
 
 function buildProp(kind, color) {
@@ -537,7 +711,7 @@ function buildProp(kind, color) {
 
 VARS.forEach((v, i) => {
   const lay = LAYOUT[v.id] || { side: i % 2 ? -12 : 12, prop: "crystal" };
-  const z = 122 - i * (240 / Math.max(1, VARS.length - 1 || 1)) * (VARS.length > 1 ? 1 : 0);
+  const z = [122, 42, -38, -140][i] ?? 122 - i * 80;   // la última pista queda más al fondo del valle
   const x = riverX(z) + lay.side;
   const color = (COLORS[v.id] || COLORS.sky)[1];
   const group = new THREE.Group();
@@ -551,70 +725,328 @@ VARS.forEach((v, i) => {
   group.position.set(x, y, z);
   group.add(prop);
   prop.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-  const ring = new THREE.Mesh(new THREE.RingGeometry(3.6, 4.3, 48), glow(color, 0.5));
-  ring.rotation.x = -Math.PI / 2; ring.position.y = lay.prop === "bridge" ? 1.55 : 0.15;
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.75, 70, 20, 1, true), glow(color, 0.16));
+  const ringGeo = new THREE.RingGeometry(3.6, 4.3, 72, 1); ringGeo.rotateX(-Math.PI / 2);
+  const rp = ringGeo.attributes.position;
+  for (let k = 0; k < rp.count; k++) rp.setY(k, lay.prop === "bridge" ? 1.55 : terrainH(x + rp.getX(k), z + rp.getZ(k)) - y + 0.12);
+  const ring = new THREE.Mesh(ringGeo, glow(color, 0.5));
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.75, 70, 20, 1, true), beamMat(color));
+  if (lay.prop === "bridge") addFloor(x, z, 6.5, 1.5, prop.rotation.y, y + 1.48);
+  else addCircle(x, z, { thermo: 1.8, cloud: 1.6, well: 2.2 }[lay.prop] || 1.5);
   beam.position.y = 35;
   group.add(ring, beam);
   scene.add(group);
 
   // Punto desde donde se mira la estación (más cerca del río)
   const toRiver = lay.side === 0 ? 1 : -Math.sign(lay.side);
-  const sx = lay.side === 0 ? x + 8 : x + toRiver * 8, sz = lay.side === 0 ? z + 7 : z + 3;
+  const sx = lay.side === 0 ? x + 7.5 : x + toRiver * 8, sz = lay.side === 0 ? z + 2.5 : z + 3;
   stations.push({ v, i, group, prop, ring, beam, color, pos: new THREE.Vector3(x, y, z), stand: new THREE.Vector2(sx, sz), solved: false, guess: null });
 });
 
-const KEEP_CLEAR = [[riverX(176) + 8, 176, 22], [inti.position.x, inti.position.z, 16], ...HOUSES.map((h) => [h.position.x, h.position.z, 7]),
-  ...stations.map((s) => [s.pos.x, s.pos.z, 16]), ...stations.map((s) => [s.stand.x, s.stand.y, 12])];
+const KEEP_CLEAR = [[riverX(173) + 8, 173, 22], [inti.position.x, inti.position.z, 16], ...HOUSES.map((h) => [h.position.x, h.position.z, 7]),
+  ...stations.map((s) => [s.pos.x, s.pos.z, 16]), ...stations.map((s) => [s.stand.x, s.stand.y, 12]),
+  ...OPEN_HOUSES.flatMap((h) => [[h.outside.x, h.outside.z, 8], [h.center.x, h.center.z, 8]]), ...Object.values(SPOTS).map((p) => [p.x, p.z, 9]),
+  [SPOTS.quenua.x, SPOTS.quenua.z, 30], [SPOTS.mirador.x + 6, SPOTS.mirador.z, 12],
+  [riverX(70) + 26, 70, 19], [riverX(96) + 26, 96, 19]];   // la pampa de las llamas queda despejada
 scatter();
 
 // =====================================================================
-// Jugador y cámara
+// Vida del valle: herramientas, descubrimientos y animales
 // =====================================================================
-const player = { x: riverX(176) + 8, z: 176, yaw: 0, pitch: -0.05, y: 0, bob: 0 };
-player.yaw = Math.atan2(player.x - inti.position.x, player.z - inti.position.z);
-const keys = new Set();
-let mode = "title";           // title | cine | dialog | explore | clue | finale
-let auto = null;              // caminata automática hacia una estación
-let cine = null;              // vuelo de cámara
-let soundOn = true;
+const TOOLS = {
+  termometro: { name: "Termómetro", icon: "temp", desc: "Mide la temperatura del aire." },
+  pluviometro: { name: "Pluviómetro", icon: "rain", desc: "Junta la lluvia para saber cuántos milímetros cayeron." },
+  sonda: { name: "Sonda de nivel", art: "la", icon: "ground", desc: "Baja al pozo y mide a qué profundidad está el agua subterránea." },
+  correntometro: { name: "Correntómetro", icon: "runoff", desc: "Su hélice gira con la corriente y mide cuánta agua pasa." },
+};
+const SLOTS = Object.keys(TOOLS);
+const the = (k) => `${TOOLS[k].art || "el"} ${TOOLS[k].name.toLowerCase()}`;
+const TOOL_FOR = { temp: "termometro", rain: "pluviometro", ground: "sonda", runoff: "correntometro" };
+// Dónde está escondida cada herramienta: la pista apunta a la zona, no al objeto.
+const HIDE = {
+  termometro: { zone: () => inti.position, ico: "search", hint: "Inti te lo entrega al empezar." },
+  pluviometro: { zone: () => OPEN_HOUSES[0].outside, ico: "home", hint: "La familia Quispe guarda uno en casa. Busca el letrero y el farol encendido, y mira bajo la banca." },
+  sonda: { zone: () => SPOTS.quenua, ico: "leaf", hint: "Un guardaparque la dejó colgada en el bosque de queñuas: los árboles de corteza roja, al fondo de la quebrada." },
+  correntometro: { zone: () => SPOTS.rocas, ico: "runoff", hint: "Se le cayó a un técnico al cruzar el río. Quedó atrapado entre las rocas de la orilla, junto al hito de piedra." },
+};
+const inventory = new Set();
 
-function placeCamera(dt, moving) {
-  const ground = terrainH(player.x, player.z);
-  const target = ground + 1.75;
-  player.y = player.y ? lerp(player.y, target, Math.min(1, dt * 10)) : target;
-  if (moving) player.bob += dt * 9;
-  camera.position.set(player.x, player.y + Math.sin(player.bob) * 0.06, player.z);
-  camera.rotation.set(player.pitch, player.yaw, 0);
+const DISC = [
+  { id: "llama", name: "Llama", ico: "paw", col: COLORS.temp, fact: "Las llamas se domesticaron en los Andes hace miles de años. Todavía cargan bultos por los caminos de altura." },
+  { id: "alpaca", name: "Alpaca", ico: "paw", col: COLORS.star, fact: "La alpaca es más pequeña que la llama. Su fibra es una de las más finas y abrigadoras del mundo." },
+  { id: "vizcacha", name: "Vizcacha", ico: "paw", col: COLORS.neutral, fact: "La vizcacha es pariente de la chinchilla. Vive entre las rocas y sale a tomar el sol por las mañanas." },
+  { id: "condor", name: "Cóndor andino", ico: "bird", col: COLORS.sky, fact: "Sus alas abiertas miden más de 3 metros. Planea casi sin aletear, aprovechando el aire caliente que sube por las laderas." },
+  { id: "huascaran", name: "Nevado Huascarán", ico: "mountain", col: COLORS.snow, fact: "Con unos 6 768 m es la montaña más alta del Perú. Es parte del Parque Nacional Huascarán, Patrimonio de la Humanidad." },
+  { id: "puya", name: "Puya Raimondi", ico: "leaf", col: COLORS.ok, fact: "La reina de los Andes puede tardar décadas en florecer. Lanza una espiga de unos 10 metros con miles de flores y luego muere." },
+  { id: "quenua", name: "Bosque de queñuas", ico: "leaf", col: COLORS.ground, fact: "Las queñuas están entre los árboles que crecen a mayor altitud en el mundo: viven por encima de los 4 000 m, donde casi ningún otro árbol sobrevive. Sus bosques guardan agua y protegen el suelo." },
+  { id: "ichu", name: "Choza con techo de ichu", ico: "home", col: COLORS.star, fact: "El ichu es la paja de la puna. Alimenta al ganado y con él se techan las casas desde hace siglos." },
+  { id: "rio", name: "Río Santa", ico: "runoff", col: COLORS.rain, fact: "El Santa baja hasta el Pacífico. Su agua mueve la central del Cañón del Pato y riega proyectos en la costa como Chavimochic." },
+  { id: "casa", name: "El cuadro del nevado", ico: "home", col: COLORS.temp, fact: "La familia pintó el mismo nevado en 1990 y en 2024. Según el inventario de glaciares del INAIGEM, la Cordillera Blanca perdió más de un tercio de su hielo desde los años sesenta." },
+  { id: "caseta", name: "La temperatura del valle", ico: "chart", col: COLORS.sky, fact: (() => { const v = VARS.find((x) => x.id === "temp"); return v ? `La línea sube: el valle pasó de ${v.before.toFixed(1)} °C a ${v.now.toFixed(1)} °C en promedio entre ${v.start} y ${v.end}.` : "La línea muestra cómo cambió la temperatura del valle con los años."; })() },
+];
+const found = new Set();
+
+const PICKUPS = [];
+function placePickup(kind, x, y, z) {
+  const mesh = buildTool(kind); mesh.position.set(x, y, z);
+  const halo = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.4, 32), new THREE.MeshBasicMaterial({ color: "#fbbf24", transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide }));
+  halo.rotation.x = -Math.PI / 2; halo.position.set(x, y - 0.17, z);
+  scene.add(mesh, halo);
+  const p = { kind, mesh, halo, x, y, z, taken: false }; PICKUPS.push(p); return p;
+}
+const rockDecor = new THREE.MeshStandardMaterial({ map: TX.rock, normalMap: TX.rockN, roughness: 0.95, color: "#f2ede6" });
+// 1) pluviómetro: bajo la banca de la casa Quispe
+{ const s = OPEN_HOUSES[0].itemSpot; const p = placePickup("pluviometro", s.x, s.y + 0.02, s.z); p.mesh.scale.setScalar(0.9); p.mesh.rotation.z = Math.PI / 2; p.flat = true; }
+// 2) sonda: colgada de una rama en el bosque de queñuas (el bosque se construye abajo)
+// 3) correntómetro: atrapado entre rocas en la orilla del río
+{
+  const { x, z } = SPOTS.rocas, y = WATER(z);
+  [[1.1, 0.5, 0.85], [-1.0, 0.6, 0.7], [0.15, -1.15, 0.95]].forEach(([dx, dz, sc], k) => {
+    const r = new THREE.Mesh(rockGeo(), rockDecor); r.position.set(x + dx, y + sc * 0.25, z + dz); r.scale.set(sc * 1.2, sc * 0.8, sc); r.rotation.set(k, k * 2.1, k * 0.7);
+    r.castShadow = r.receiveShadow = true; scene.add(r); addCircle(x + dx, z + dz, sc * 0.75);
+  });
+  const p = placePickup("correntometro", x, y + 0.42, z); p.mesh.rotation.z = 0.9; p.flat = true;
 }
 
+// Marcadores dorados sobre lo que se puede descubrir
+const MARKERS = [];
+function marker(id, x, y, z) {
+  const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), new THREE.MeshStandardMaterial({ color: "#fbbf24", emissive: "#fbbf24", emissiveIntensity: 0.9, roughness: 0.3 }));
+  m.position.set(x, y, z); scene.add(m); MARKERS.push({ id, m, y });
+}
+// Cosas que se pueden inspeccionar de cerca (la cámara se acerca y muestra la ficha)
+const LOOKS = [];
+// Puya Raimondi
+{ const { x, z } = SPOTS.puya, y = terrainH(x, z); const p = buildPuya(); p.scale.setScalar(1.75); p.position.set(x, y - 0.3, z); scene.add(p); addCircle(x, z, 2.6); marker("puya", x - 4, y + 2.4, z + 3);
+  LOOKS.push({ id: "puya", pos: { x: x - 4, z: z + 3 }, r: 4.5, label: "Observar la Puya Raimondi", focus: new THREE.Vector3(x, y + 7.5, z), dist: 18, up: 1.2 }); }
+// Bosque de queñuas (con la sonda colgada de una rama)
+{
+  const { x, z } = SPOTS.quenua;
+  const spots = [[0, 0], [11, 3.5], [-9, 8], [-10, -7.5], [5, -12], [16, -7.5], [-17, 2], [6.5, 15], [-4.5, -18], [17, 11]];
+  spots.forEach(([dx, dz], k) => { const qx = x + dx, qz = z + dz, sc = 2.1 + (k % 3) * 0.25; const q = buildQuenua(k + 1); q.scale.setScalar(sc); q.rotation.y = k * 1.9; q.position.set(qx, terrainH(qx, qz) - 0.15, qz); scene.add(q); addCircle(qx, qz, 0.7 * sc); });
+  // una rama baja del primer árbol, con la sonda colgada de una cuerda
+  const hx = x + 3.2, hz = z + 1.7, gy = terrainH(hx, hz), bark = new THREE.MeshStandardMaterial({ color: "#b0552e", roughness: 1 });
+  const from = new THREE.Vector3(x + 0.6, terrainH(x, z) + 2.6, z + 0.3), to = new THREE.Vector3(hx + 0.5, gy + 2.7, hz + 0.3), dir = new THREE.Vector3().subVectors(to, from);
+  const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.14, dir.length(), 8), bark);
+  branch.position.copy(from).addScaledVector(dir, 0.5); branch.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize()); branch.castShadow = true; scene.add(branch);
+  const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.9, 5), new THREE.MeshStandardMaterial({ color: "#3b2a1a" })); rope.position.set(hx, gy + 2.15, hz); scene.add(rope);
+  const p = placePickup("sonda", hx, gy + 1.5, hz); p.halo.position.y = gy + 0.12; p.extra = [rope];
+  marker("quenua", x + 8, terrainH(x + 8, z + 8) + 2.4, z + 8);
+  // vista desde el suelo, mirando hacia arriba: así se siente lo altos que son
+  const lg = terrainH(x + 13, z + 13);
+  LOOKS.push({ id: "quenua", pos: { x: x + 8, z: z + 8 }, r: 5, label: "Observar las queñuas",
+    from: new THREE.Vector3(x + 13, lg + 0.9, z + 13), focus: new THREE.Vector3(x + 3, lg + 7, z + 3) });
+}
+// Choza de piedra con techo de ichu
+{
+  const { x, z } = SPOTS.choza, R = 2.05, g = new THREE.Group();
+  // el muro baja hasta el punto más bajo del terreno: así no queda flotando en la ladera
+  let lo = Infinity, hi = -Infinity;
+  for (let k = 0; k < 24; k++) { const a = (k / 24) * Math.PI * 2, h = terrainH(x + Math.cos(a) * R, z + Math.sin(a) * R); lo = Math.min(lo, h); hi = Math.max(hi, h); }
+  const base = lo - 0.6, top = hi + 1.9, H = top - base;
+  const adobeTex = TX.wall.clone(); adobeTex.repeat.set(4, Math.max(1, H / 2)); adobeTex.needsUpdate = true;
+  const adobeN = TX.wallN.clone(); adobeN.repeat.copy(adobeTex.repeat); adobeN.needsUpdate = true;
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 40, 1, true), new THREE.MeshStandardMaterial({ map: adobeTex, normalMap: adobeN, roughness: 1, color: "#d6b48e", side: THREE.DoubleSide }));
+  wall.position.y = base + H / 2;
+  const thatchTex = TX.dry.clone(); thatchTex.repeat.set(5, 2); thatchTex.needsUpdate = true;
+  const thatch = new THREE.MeshStandardMaterial({ map: thatchTex, roughness: 1, color: "#e2c27a" });
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(2.85, 2.5, 32, 4, true), thatch); roof.position.y = top + 1.05;
+  const eave = new THREE.Mesh(new THREE.CylinderGeometry(2.85, 2.95, 0.22, 32, 1, true), thatch); eave.position.y = top - 0.18;   // borde grueso de paja
+  const under = new THREE.Mesh(new THREE.CircleGeometry(2.85, 32), new THREE.MeshStandardMaterial({ color: "#6b5434", roughness: 1 }));
+  under.rotation.x = Math.PI / 2; under.position.y = top - 0.2;
+  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), thatch); knot.position.y = top + 2.3; knot.scale.y = 1.4;
+  // puerta con marco de madera, mirando al río
+  const ground = terrainH(x + R, z), wood = new THREE.MeshStandardMaterial({ color: "#6b4a2f", roughness: 0.85 });
+  const door = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.45, 0.85), new THREE.MeshStandardMaterial({ color: "#2a1d14" })); door.position.set(R + 0.03, ground + 0.72, 0);
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.14, 1.15), wood); lintel.position.set(R + 0.08, ground + 1.52, 0);
+  const jambs = [-0.5, 0.5].map((dz) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.5, 0.12), wood); m.position.set(R + 0.08, ground + 0.75, dz); return m; });
+  const sill = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 1.1), new THREE.MeshStandardMaterial({ map: TX.rock, roughness: 1, color: "#d8d0c4" })); sill.position.set(R + 0.2, ground + 0.02, 0);
+  g.add(wall, roof, eave, under, knot, door, lintel, sill, ...jambs);
+  g.position.set(x, 0, z);   // la puerta (+x) mira hacia el río
+  g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  scene.add(g); addCircle(x, z, R + 0.25); marker("ichu", x, top + 3.4, z);
+  LOOKS.push({ id: "ichu", pos: SPOTS.choza, r: 5, label: "Mirar el techo de ichu", focus: new THREE.Vector3(x, top + 0.9, z), dist: 7.5, up: 0.8 });
+}
+// Hito del río Santa
+{
+  const { x, z } = SPOTS.hito, y = terrainH(x, z);
+  const stone = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.3, 0.5), rockDecor);
+  stone.position.set(x, y + 0.6, z); stone.rotation.y = -0.9;
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.35, 0.03), new THREE.MeshStandardMaterial({ color: "#2f5f8a", roughness: 0.5 }));
+  plate.position.set(x + Math.sin(-0.9) * 0.27, y + 0.95, z + Math.cos(-0.9) * 0.27); plate.rotation.y = -0.9;
+  [stone, plate].forEach((m) => { m.castShadow = true; scene.add(m); }); addCircle(x, z, 0.6); marker("rio", x, y + 2.6, z);
+  LOOKS.push({ id: "rio", pos: SPOTS.hito, r: 3.4, label: "Leer el hito del río", focus: new THREE.Vector3(x, y + 0.9, z), from: new THREE.Vector3(x + Math.sin(-0.9) * 2.4, y + 1.3, z + Math.cos(-0.9) * 2.4) });
+}
+// Dentro de las casas: el cuadro y la pantalla
+OPEN_HOUSES.forEach((h) => LOOKS.push({ id: h.disc, pos: h.look.pos, r: 2.3, label: h.look.label, focus: h.look.focus, from: h.look.from }));
+
+// Mirador en la ladera oeste, con binoculares hacia la Cordillera Blanca
+const MIRADOR = { x: 0, z: 0, y: 0, eye: new THREE.Vector3() };
+const PEAKS = [];
+{
+  const { x, z } = SPOTS.mirador, hw = 1.9;
+  const deckY = Math.max(terrainH(x - hw, z - hw), terrainH(x + hw, z - hw), terrainH(x - hw, z + hw), terrainH(x + hw, z + hw)) + 0.15;
+  const wood = new THREE.MeshStandardMaterial({ color: "#7a5032", roughness: 0.85 }), dark = new THREE.MeshStandardMaterial({ color: "#4a2f1d", roughness: 0.85 });
+  const g = new THREE.Group(); g.position.set(x, deckY, z);
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(hw * 2, 0.16, hw * 2), wood); deck.position.y = -0.08; g.add(deck);
+  for (const [px, pz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    const hgt = deckY - terrainH(x + px * (hw - 0.1), z + pz * (hw - 0.1)) + 0.6;
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.16, hgt, 0.16), dark); leg.position.set(px * (hw - 0.1), -hgt / 2, pz * (hw - 0.1)); g.add(leg);
+  }
+  // barandas al este (hacia la vista) y a los lados; se entra por atrás, donde la ladera llega al nivel del piso
+  const rail = (ax, az, bx, bz) => {
+    const len = Math.hypot(bx - ax, bz - az), r = new THREE.Mesh(new THREE.BoxGeometry(len, 0.08, 0.08), wood);
+    r.position.set((ax + bx) / 2, 0.95, (az + bz) / 2); r.rotation.y = -Math.atan2(bz - az, bx - ax); g.add(r);
+    for (const k of [0, 0.5, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.95, 0.08), wood); p.position.set(ax + (bx - ax) * k, 0.47, az + (bz - az) * k); g.add(p); }
+    addBox(x + (ax + bx) / 2, z + (az + bz) / 2, Math.abs(bx - ax) / 2 + 0.06, Math.abs(bz - az) / 2 + 0.06, 0);
+  };
+  rail(hw, -hw, hw, hw); rail(-0.4, -hw, hw, -hw); rail(-0.4, hw, hw, hw);
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.25, 8), new THREE.MeshStandardMaterial({ color: "#333", metalness: 0.5, roughness: 0.4 })); post.position.set(hw - 0.45, 0.62, 0);
+  const bino = new THREE.Group(); bino.position.set(hw - 0.45, 1.35, 0); bino.rotation.z = 0.22;
+  for (const sz of [-0.11, 0.11]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.42, 14), new THREE.MeshStandardMaterial({ color: "#1f2937", metalness: 0.4, roughness: 0.4 })); b.rotation.z = -Math.PI / 2; b.position.z = sz; bino.add(b); }
+  g.add(post, bino);
+  g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  scene.add(g); addFloor(x, z, hw, hw, 0, deckY); addCircle(x + hw - 0.45, z, 0.25);
+  marker("huascaran", x, deckY + 3.4, z);
+  Object.assign(MIRADOR, { x, z, y: deckY, use: { x: x + hw - 1.1, z } });
+  MIRADOR.eye.set(x + hw - 0.9, deckY + 1.75, z);
+  // Cumbres visibles desde el mirador: las más altas de la cordillera este, con nombres reales (relieve ilustrativo)
+  const cand = [];
+  for (let zz = 10; zz <= 236; zz += 4) for (let dx = 50; dx <= 170; dx += 4) { const xx = riverX(zz) + dx; cand.push([terrainH(xx, zz), xx, zz]); }
+  cand.sort((a, b) => b[0] - a[0]);
+  const visible = (px, py, pz) => { for (let k = 1; k < 40; k++) { const t = k / 40, sx = lerp(MIRADOR.eye.x, px, t), sz = lerp(MIRADOR.eye.z, pz, t); if (terrainH(sx, sz) > lerp(MIRADOR.eye.y, py, t) + 0.5) return false; } return true; };
+  const picked = [];
+  for (const [hh, xx, zz] of cand) { if (picked.length >= 5) break; if (picked.some((p) => Math.hypot(p[1] - xx, p[2] - zz) < 46)) continue; if (visible(xx, hh, zz)) picked.push([hh, xx, zz]); }
+  picked.sort((a, b) => Math.hypot(a[1] - HUAS.x, a[2] - HUAS.z) - Math.hypot(b[1] - HUAS.x, b[2] - HUAS.z));   // la más cercana al macizo es el Huascarán
+  const top = picked[0], north = picked.slice(1).filter((p) => p[2] < top[2]).sort((a, b) => b[2] - a[2]), south = picked.slice(1).filter((p) => p[2] >= top[2]).sort((a, b) => a[2] - b[2]);
+  const put = (p, name, alt, main) => PEAKS.push({ name, alt, main: !!main, pos: new THREE.Vector3(p[1], p[0], p[2]) });
+  if (top) put([terrainH(HUAS.x, HUAS.z + 9), HUAS.x, HUAS.z + 9], "Huascarán", "6 768 m", true);
+  [["Huandoy", "6 395 m"], ["Santa Cruz", "6 259 m"], ["Alpamayo", "5 947 m"], ["Champará", "5 735 m"]].forEach((n, k) => north[k] && put(north[k], ...n));
+  [["Chopicalqui", "6 354 m"], ["Hualcán", "6 122 m"], ["Copa", "6 188 m"], ["Tocllaraju", "6 034 m"]].forEach((n, k) => south[k] && put(south[k], ...n));
+}
+
+// Llamas y alpacas que pastan en la pampa del este
+const ANIMALS = [];
+const PASTURE = { z0: 58, z1: 106, d0: 12, d1: 38 };
+function spawnCamelid(alpaca, color, accent, k) {
+  const a = buildCamelid({ alpaca, color, accent });
+  const z = lerp(PASTURE.z0, PASTURE.z1, (k * 0.37) % 1), x = riverX(z) + lerp(PASTURE.d0, PASTURE.d1, (k * 0.61) % 1);
+  a.group.position.set(x, terrainH(x, z), z); scene.add(a.group);
+  const st = { a, kind: alpaca ? "alpaca" : "llama", x, z, yaw: k * 2.1, tx: x, tz: z, wait: 1 + k, graze: 0, col: { x, z, r: alpaca ? 0.55 : 0.65 } };
+  DYN.push(st.col); ANIMALS.push(st);
+}
+[["#f1ebe0", "#d63a4a"], ["#7a5a3e", "#f2b632"], ["#2b2420", "#1f7a4d"], ["#e9e1d3", "#2d6fb3"]].forEach(([c, a], k) => spawnCamelid(false, c, a, k));
+[["#efe3c8"], ["#c9a77c"], ["#ffffff"]].forEach(([c], k) => spawnCamelid(true, c, null, k + 4));
+// Vizcachas entre las rocas
+const VIZ = [];
+for (let k = 0; k < 3; k++) {
+  const z = -30 + k * 19, x = riverX(z) + 22 + (k % 2) * 3, v = buildVizcacha();
+  v.group.position.set(x, terrainH(x, z), z); scene.add(v.group);
+  VIZ.push({ v, x, z, hop: null, yaw: 0 });
+}
+// Cóndores planeando sobre la cordillera
+const CONDORS = [0, 1].map((k) => { const c = buildCondor(); scene.add(c.group); return { c, r: 55 + k * 22, h: 82 + k * 14, sp: 0.07 - k * 0.018, ph: k * 2.4, cx: riverX(40) + 62, cz: 40 }; });
+const hearts = [], heartMat = heartSprite();
+function puffHearts(x, y, z) {
+  for (let k = 0; k < 4; k++) { const s = new THREE.Sprite(heartMat.clone()); s.scale.setScalar(0.35); s.position.set(x + (Math.random() - 0.5) * 0.6, y, z + (Math.random() - 0.5) * 0.6); scene.add(s); hearts.push({ s, t: -k * 0.12 }); }
+}
+// Ondas en el agua al pisar el río
+const ripples = [];
+function ripple(x, z, size) {
+  const r = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.4, 32), new THREE.MeshBasicMaterial({ color: "#e8fbff", transparent: true, opacity: 0.7, depthWrite: false }));
+  r.rotation.x = -Math.PI / 2; r.position.set(x, WATER(z) + 0.04, z); scene.add(r); ripples.push({ r, t: 0, size });
+}
+
+// =====================================================================
+// Jugador: caminar, correr, agua, colisiones y cámara
+// =====================================================================
+const player = { x: riverX(173) + 8, z: 173, yaw: 0, pitch: -0.05, y: 0, bob: 0, step: 0, inWater: false, moving: false };
+player.yaw = Math.atan2(player.x - inti.position.x, player.z - inti.position.z);
+const keys = new Set();
+let mode = "title";           // title | cine | dialog | explore | clue | finale | look | inspect
+let cine = null;              // vuelo de cámara
+let aim = null;               // giro suave de la cámara hacia un objetivo
+const audio = createAudio(), sfx = audio;
+const WALK = 3.3, RUN = 6.6, RIVER_W = 4.3, EYE = 1.75;
+const coarse = matchMedia("(pointer: coarse)").matches;
+const inRiver = (x, z) => Math.abs(x - riverX(z)) < RIVER_W && z < 245 && !(floorAt(x, z) > WATER(z));
+const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
+
+function placeCamera(dt, moving) {
+  const target = groundHeight(player.x, player.z) + (player.inWater ? EYE - 0.15 : EYE);
+  player.y = player.y ? lerp(player.y, target, Math.min(1, dt * 10)) : target;
+  camera.position.set(player.x, player.y + (moving ? Math.sin(player.bob) * 0.04 : 0), player.z);
+  camera.rotation.set(player.pitch, player.yaw, 0);
+}
 function clampToValley() {
   player.z = clamp(player.z, Z_MIN + 12, Z_MAX - 4);
   const rx = riverX(player.z);
-  player.x = clamp(player.x, rx - 26, rx + 30);
+  player.x = clamp(player.x, rx - westW(player.z) - 18, rx + eastW(player.z) + 18);
+}
+// Girar la cámara con suavidad hacia un punto (pistas, Inti)
+function aimAt(p, y) {
+  const dx = p.x - player.x, dz = p.z - player.z, dist = Math.hypot(dx, dz);
+  const ty = y ?? groundHeight(p.x, p.z) + 1.4, eye = groundHeight(player.x, player.z) + EYE;
+  aim = { yaw: Math.atan2(-dx, -dz), pitch: clamp(Math.atan2(ty - eye, Math.max(1, dist)), -0.6, 0.6) };
+}
+function updateAim(dt) {
+  if (!aim) return;
+  const k = Math.min(1, dt * 5), dy = angDiff(aim.yaw, player.yaw);
+  player.yaw += dy * k; player.pitch += (aim.pitch - player.pitch) * k;
+  if (Math.abs(dy) < 0.008 && Math.abs(aim.pitch - player.pitch) < 0.008) aim = null;
 }
 
 // Mirar arrastrando (ratón o dedo)
 let drag = null;
-canvas.addEventListener("pointerdown", (e) => { if (mode === "dialog") return advanceDialog(); if (mode === "explore") { drag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); } });
+canvas.addEventListener("pointerdown", (e) => {
+  if (mode === "dialog") return advanceDialog();
+  if (mode === "explore") { drag = { x: e.clientX, y: e.clientY }; try { canvas.setPointerCapture(e.pointerId); } catch {} }
+});
 canvas.addEventListener("pointermove", (e) => {
   if (!drag || mode !== "explore") return;
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag = { x: e.clientX, y: e.clientY };
   player.yaw -= dx * 0.0045; player.pitch = clamp(player.pitch - dy * 0.0035, -1.1, 0.9);
-  auto = null;
+  aim = null;
 });
 const endDrag = () => { drag = null; };
 canvas.addEventListener("pointerup", endDrag); canvas.addEventListener("pointercancel", endDrag);
+canvas.addEventListener("wheel", (e) => { if (mode !== "explore") return; e.preventDefault(); cycleTool(Math.sign(e.deltaY)); }, { passive: false });
 
 window.addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
-  if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", "shift"].includes(k)) { keys.add(k); if (mode === "explore" && k !== "shift") auto = null; }
+  if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", "shift"].includes(k)) keys.add(k);
+  if (mode === "inspect") { if (["e", " ", "enter", "escape"].includes(k)) { e.preventDefault(); endInspect(); } return; }
+  if (mode === "look") { if (["e", " ", "escape"].includes(k)) { e.preventDefault(); endLook(); } else if (k === "+" || k === "=") zoomLook(-1); else if (k === "-") zoomLook(1); return; }
   if (k === "e" && mode === "explore") interact();
+  if (k === "q" && mode === "explore") $("next").click();
+  const dg = /^Digit([1-4])$/.exec(e.code) || /^Numpad([1-4])$/.exec(e.code);
+  if (mode === "explore" && dg) equip(SLOTS[+dg[1] - 1]);
+  if ((k === "b" || k === "i") && (mode === "explore" || mode === "finale")) toggleBag();
   if ((k === " " || k === "enter") && mode === "dialog") { e.preventDefault(); advanceDialog(); }
-  if (k === "escape") { if (!$("science").classList.contains("hidden")) closeScience(); else if (mode === "clue") closePanel(); }
+  if (k === "escape") {
+    if (!$("science").classList.contains("hidden")) closeScience();
+    else if (!$("bag").classList.contains("hidden")) toggleBag(false);
+    else if (mode === "clue" && $("panel").dataset.phase !== "measure") closePanel();
+  }
 });
 window.addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
 window.addEventListener("blur", () => keys.clear());
+
+// Joystick táctil (celulares)
+const joy = { x: 0, y: 0, active: false };
+{
+  const base = $("joy"), knob = $("joyKnob");
+  let id = null;
+  const move = (e) => {
+    const r = base.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    let dx = (e.clientX - cx) / (r.width / 2), dy = (e.clientY - cy) / (r.height / 2); const m = Math.hypot(dx, dy);
+    if (m > 1) { dx /= m; dy /= m; }
+    joy.x = dx; joy.y = dy; knob.style.transform = `translate(${dx * 34}px, ${dy * 34}px)`;
+  };
+  base.addEventListener("pointerdown", (e) => { id = e.pointerId; try { base.setPointerCapture(id); } catch {} joy.active = true; move(e); });
+  base.addEventListener("pointermove", (e) => { if (e.pointerId === id) move(e); });
+  const end = () => { id = null; joy.active = false; joy.x = joy.y = 0; knob.style.transform = ""; };
+  base.addEventListener("pointerup", end); base.addEventListener("pointercancel", end);
+}
 
 function updatePlayer(dt) {
   let f = 0, s = 0;
@@ -622,87 +1054,248 @@ function updatePlayer(dt) {
   if (keys.has("s") || keys.has("arrowdown")) f -= 1;
   if (keys.has("d")) s += 1;
   if (keys.has("a")) s -= 1;
-  if (keys.has("arrowleft")) player.yaw += dt * 1.8;
-  if (keys.has("arrowright")) player.yaw -= dt * 1.8;
-  let moving = false;
-  if (f || s) {
-    const sp = (keys.has("shift") ? 22 : 11) * dt, len = Math.hypot(f, s);
-    const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
-    player.x += ((-sin * f + cos * s) / len) * sp;
-    player.z += ((-cos * f - sin * s) / len) * sp;
+  if (joy.active) { f -= joy.y; s += joy.x; }
+  if (keys.has("arrowleft")) { player.yaw += dt * 1.8; aim = null; }
+  if (keys.has("arrowright")) { player.yaw -= dt * 1.8; aim = null; }
+  updateAim(dt);
+  const water = inRiver(player.x, player.z);
+  const run = keys.has("shift") || (joy.active && Math.hypot(joy.x, joy.y) > 0.92);
+  let moving = false, speed = 0;
+  if (Math.hypot(f, s) > 0.12) {
+    speed = (run ? RUN : WALK) * (water ? 0.5 : 1);
+    const len = Math.max(1, Math.hypot(f, s)), sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
+    player.x += ((-sin * f + cos * s) / len) * speed * dt;
+    player.z += ((-cos * f - sin * s) / len) * speed * dt;
     moving = true;
-  } else if (auto) {
-    const dx = auto.x - player.x, dz = auto.z - player.z, d = Math.hypot(dx, dz);
-    const want = d > 1.5 ? Math.atan2(-dx, -dz) : auto.face;
-    player.yaw += angDiff(want, player.yaw) * Math.min(1, dt * 4);
-    player.pitch = lerp(player.pitch, -0.08, Math.min(1, dt * 3));
-    if (d > 0.4) {
-      const sp = Math.min(d, (d > 25 ? 26 : 14) * dt);
-      player.x += (dx / d) * sp; player.z += (dz / d) * sp; moving = true;
-    } else if (Math.abs(angDiff(auto.face, player.yaw)) < 0.03) {
-      const st = auto.station; auto = null;
-      if (st && !st.solved) openClue(st);
+  }
+  if (water && moving) player.z -= 0.9 * dt;      // la corriente empuja río abajo
+  collide(player, 0.38);
+  clampToValley();
+  const nowWater = inRiver(player.x, player.z);
+  if (nowWater && !player.inWater) { sfx.splash(); ripple(player.x, player.z, 1.8); }
+  player.inWater = nowWater; player.moving = moving;
+  if (moving) {
+    const fast = speed > WALK * 1.15, rate = (fast ? 2.9 : 1.9) * (nowWater ? 0.8 : 1);
+    player.step += dt * rate; player.bob += dt * rate * Math.PI;
+    if (player.step >= 1) {
+      player.step -= 1;
+      const surface = nowWater ? "water" : floorAt(player.x, player.z) > terrainH(player.x, player.z) + 0.15 ? "wood" : "grass";
+      sfx.step(surface, fast);
+      if (nowWater) ripple(player.x, player.z, 0.9);
     }
   }
-  clampToValley();
   placeCamera(dt, moving);
 }
-const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
-
-function walkTo(st) {
-  const face = Math.atan2(st.stand.x - st.pos.x, st.stand.y - st.pos.z);
-  auto = { x: st.stand.x, z: st.stand.y, face, station: st };
-  sfx.click();
-}
 
 // =====================================================================
-// Interfaz: HUD, etiquetas, diálogo
+// Herramienta en la mano (como en Minecraft): barra inferior + modelo en primera persona
+// =====================================================================
+let equipped = null;
+const handScene = new THREE.Scene(), handCam = new THREE.PerspectiveCamera(50, 1, 0.01, 10);
+handScene.add(new THREE.HemisphereLight("#ffffff", "#6b5a45", 1.6));
+{ const l = new THREE.DirectionalLight("#fff4e0", 2.2); l.position.set(-1, 2, 2); handScene.add(l); }
+const hand = { kind: null, want: null, k: 0, use: 0, pivot: new THREE.Group(), model: null };
+{
+  // Mano en primera persona: palma, cuatro dedos que rodean el mango y pulgar por delante.
+  const skin = new THREE.MeshStandardMaterial({ color: "#c58a5c", roughness: 0.55 }), skin2 = new THREE.MeshStandardMaterial({ color: "#b67a4f", roughness: 0.6 });
+  const sleeve = new THREE.MeshStandardMaterial({ color: "#2f5f8a", roughness: 0.9 }), cuffM = new THREE.MeshStandardMaterial({ color: "#f2e6c9", roughness: 0.9 });
+  hand.grip = new THREE.Group(); hand.pivot.add(hand.grip);
+  hand.build = (R) => {   // R: radio del mango que se sujeta
+    hand.grip.clear();
+    const T = 0.0125, ring = R + T * 0.9;
+    // dedos: arcos que salen de los nudillos (lado derecho), rodean el mango por detrás y asoman por delante
+    [[0.031, 1], [0.008, 1.02], [-0.015, 0.98], [-0.036, 0.86]].forEach(([y, k]) => {
+      const tube = T * k, arc = 3.55;
+      const f = new THREE.Mesh(new THREE.TorusGeometry(ring, tube, 10, 24, arc), skin);
+      f.rotation.x = -Math.PI / 2; f.position.y = y; hand.grip.add(f);
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(tube, 12, 10), skin2);
+      tip.position.set(Math.cos(arc) * ring, y, -Math.sin(arc) * ring); hand.grip.add(tip);
+      const knuckle = new THREE.Mesh(new THREE.SphereGeometry(tube * 1.12, 12, 10), skin);
+      knuckle.position.set(ring, y, 0); hand.grip.add(knuckle);
+    });
+    // palma y dorso de la mano, del lado derecho del mango
+    const palm = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 16), skin);
+    palm.scale.set(0.03, 0.052, 0.034); palm.position.set(ring + 0.016, -0.004, -0.004); hand.grip.add(palm);
+    // pulgar: cruza por delante del mango, por encima de los dedos
+    const thumbBase = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), skin);
+    thumbBase.scale.set(0.022, 0.026, 0.02); thumbBase.position.set(ring * 0.75, 0.018, ring * 0.72); hand.grip.add(thumbBase);
+    const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(T * 1.02, 0.03, 6, 12), skin);
+    thumb.rotation.z = Math.PI / 2 - 0.35; thumb.position.set(ring * 0.05, 0.038, ring + T * 0.65); hand.grip.add(thumb);
+    const thumbTip = new THREE.Mesh(new THREE.SphereGeometry(T * 1.02, 12, 10), skin2);
+    thumbTip.position.set(-ring * 0.55, 0.046, ring * 0.82); hand.grip.add(thumbTip);
+    // muñeca, puño de la camisa y manga
+    const wrist = new THREE.Mesh(new THREE.CapsuleGeometry(0.026, 0.03, 6, 12), skin);
+    wrist.position.set(ring + 0.02, -0.068, 0.004); wrist.rotation.z = 0.28; hand.grip.add(wrist);
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.036, 0.032, 18), cuffM);
+    cuff.position.set(ring + 0.038, -0.105, 0.006); cuff.rotation.z = 0.28; hand.grip.add(cuff);
+    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.035, 0.32, 6, 14), sleeve);
+    arm.position.set(ring + 0.09, -0.29, 0.02); arm.rotation.z = 0.28; hand.grip.add(arm);
+  };
+  hand.pivot.visible = false; handScene.add(hand.pivot);
+}
+// Por dónde se sujeta cada herramienta (en unidades del modelo) y el grosor del mango
+const GRIP = { termometro: { y: -0.08, r: 0.04 }, pluviometro: { y: -0.1, r: 0.1 }, sonda: { y: 0.075, r: 0.03 }, correntometro: { y: 0.16, r: 0.03 } };
+function updateHand(dt) {
+  if (hand.kind !== hand.want) {
+    hand.k = Math.max(0, hand.k - dt * 7);
+    if (hand.k === 0) {
+      if (hand.model) hand.pivot.remove(hand.model);
+      hand.kind = hand.want; hand.model = null;
+      if (hand.kind) {
+        const S = 0.34, gp = GRIP[hand.kind];
+        hand.model = buildTool(hand.kind); hand.model.scale.setScalar(S); hand.model.position.y = -gp.y * S;
+        hand.model.traverse((o) => { o.castShadow = false; }); hand.pivot.add(hand.model);
+        hand.build(gp.r * S);
+      }
+      hand.pivot.visible = !!hand.kind;
+    }
+  } else if (hand.kind) hand.k = Math.min(1, hand.k + dt * 4.5);
+  hand.use = Math.max(0, hand.use - dt * 1.4);
+  const e = 1 - (1 - hand.k) * (1 - hand.k), hh = Math.tan((handCam.fov * Math.PI) / 360) * 0.6, hw = hh * handCam.aspect;
+  const bob = player.moving ? Math.sin(player.bob) * 0.008 : 0, use = Math.sin(hand.use * Math.PI);
+  hand.pivot.position.set(hw * (0.6 - use * 0.35), -hh * 0.42 - (1 - e) * 0.4 + bob + use * 0.05, -0.6 - use * 0.12);
+  hand.pivot.rotation.set(-0.12 + (1 - e) * 1.1 - use * 0.5, -0.62, 0.1);
+  hand.pivot.scale.setScalar(handCam.aspect < 1 ? 0.72 : 1);
+  if (hand.model?.userData.spin) hand.model.userData.spin.rotation.y += dt * 8;
+}
+function renderHotbar(pulse) {
+  $("hotbar").innerHTML = SLOTS.map((k, i) => {
+    const has = inventory.has(k), t = TOOLS[k];
+    return `<button class="hslot${has ? "" : " empty"}${equipped === k ? " on" : ""}${pulse === k ? " pulse" : ""}" data-k="${k}" aria-label="${has ? t.name : "Espacio vacío"}" title="${has ? t.name : "Aún no la tienes"}">
+      ${has ? icon(t.icon, COLORS[t.icon], 40) : ""}<i>${i + 1}</i></button>`;
+  }).join("");
+  $("hotLabel").textContent = equipped ? TOOLS[equipped].name : "";
+}
+function equip(kind, silent) {
+  if (!kind || !inventory.has(kind)) { if (!silent) sfx.miss(); return; }
+  equipped = equipped === kind ? null : kind;
+  hand.want = equipped; sfx.equip(); renderHotbar(); near = undefined;
+}
+function cycleTool(dir) {
+  const list = [null, ...SLOTS.filter((k) => inventory.has(k))];
+  if (list.length < 2) return;
+  const next = list[(list.indexOf(equipped) + dir + list.length) % list.length];
+  if (next) equip(next); else if (equipped) equip(equipped);
+}
+$("hotbar").addEventListener("click", (e) => { const b = e.target.closest(".hslot"); if (b && mode === "explore") equip(b.dataset.k); });
+
+// =====================================================================
+// Interfaz: HUD, brújula con objetivo, etiquetas, diálogo, tarjetas y mochila
 // =====================================================================
 let score = 0;
-const MAX = 100 * VARS.length + 100;
+const MAX = 100 * VARS.length + 100 + 25 * DISC.length;
 
 $("titleLogo").innerHTML = icon("mountain", COLORS.sky, 88);
 $("startGly").innerHTML = glyph("go", 22);
-$("brandIco").innerHTML = icon("search", COLORS.sky, 34);
 $("scoreIco").innerHTML = icon("star", COLORS.star, 34);
 $("sciBtn").innerHTML = glyph("science", 24);
 $("dataBtn").innerHTML = glyph("chart", 24);
 $("sndBtn").innerHTML = glyph("sound", 24);
-$("nextGly").innerHTML = glyph("go", 20);
+$("bagBtn").innerHTML = glyph("bag", 24) + '<span class="badge hidden" id="bagBadge"></span>';
 $("dlgAvatar").innerHTML = avatar(64);
 $("dlgMore").innerHTML = glyph("go", 18);
+$("bubbleMore").innerHTML = glyph("go", 14);
 $("tracker").innerHTML = stations.map((s) => `<span class="slot" data-i="${s.i}" title="${s.v.name}">${icon(s.v.id, COLORS[s.v.id], 34)}</span>`).join("");
+renderHotbar();
 
+// ---------- objetivo actual y brújula ----------
+function objective() {
+  const st = stations.find((s) => !s.solved);
+  if (!st) return { key: "inti", label: "Vuelve con Inti", pos: inti.position, ico: "search", col: COLORS.sky, hint: "Inti te espera para cerrar el caso." };
+  const tool = TOOL_FOR[st.v.id], t = TOOLS[tool];
+  if (tool && !inventory.has(tool)) {
+    const h = HIDE[tool];
+    return { key: "tool-" + tool, label: `Busca ${the(tool)}`, pos: h.zone(), ico: h.ico, col: COLORS.star, hint: h.hint, zone: true };
+  }
+  return { key: "st-" + st.i, label: `Pista ${st.i + 1} · ${st.v.station}`, pos: st.pos, ico: st.v.id, col: COLORS[st.v.id],
+    hint: `Sigue el haz de luz. Al llegar, lleva ${t ? the(tool) : "el instrumento"} en la mano para medir.` };
+}
+const PXD = 3;   // píxeles por grado en la brújula
+{
+  const names = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"];
+  let h = "";
+  for (let d = 0; d <= 1080; d += 45) h += `<span class="${d % 90 ? "minor" : "major"}" style="left:${d * PXD}px">${names[(d / 45) % 8]}</span>`;
+  $("compassStrip").innerHTML = h;
+  $("compassStrip").style.width = `${1080 * PXD}px`;
+}
+const navState = { key: null, label: "", dist: "" };
+function updateNav() {
+  if (mode !== "explore") return;
+  const half = $("compass").clientWidth / 2;
+  const deg = (((-player.yaw * 180) / Math.PI) % 360 + 360) % 360;
+  $("compassStrip").style.transform = `translateX(${half - (deg + 360) * PXD}px)`;
+  const o = objective(), dx = o.pos.x - player.x, dz = o.pos.z - player.z, dist = Math.hypot(dx, dz);
+  const bearing = (Math.atan2(dx, -dz) * 180) / Math.PI;
+  const diff = ((bearing - deg + 540) % 360) - 180, lim = half - 16, x = clamp(diff * PXD, -lim, lim);
+  const mark = $("compassMark");
+  mark.style.transform = `translateX(${x}px)`;
+  mark.classList.toggle("left", diff * PXD < -lim); mark.classList.toggle("right", diff * PXD > lim);
+  mark.classList.toggle("ahead", Math.abs(diff) < 6);
+  if (navState.key !== o.key) { navState.key = o.key; mark.innerHTML = icon(o.ico, o.col, 26); const n = $("next"); n.classList.remove("flash"); void n.offsetWidth; n.classList.add("flash"); }
+  $("next").classList.toggle("near", dist < 15);   // ya llegaste: queda solo la brújula
+  if (navState.label !== o.label) { navState.label = o.label; $("nextText").textContent = o.label; }
+  const dTxt = dist < 6 ? "aquí" : `${Math.round(dist / 5) * 5} m`;
+  if (navState.dist !== dTxt) { navState.dist = dTxt; $("objDist").textContent = dTxt; }
+  // puntos dorados: cosas por descubrir cerca
+  const dots = $("compassDots").children; let n = 0;
+  for (const l of NEARBY) {
+    if (n >= dots.length) break;
+    if (l.when && !l.when()) continue;
+    const p = l.pos(), ddx = p.x - player.x, ddz = p.z - player.z, dd = Math.hypot(ddx, ddz);
+    if (dd > 75 || dd < 4) continue;
+    const df = (((Math.atan2(ddx, -ddz) * 180) / Math.PI - deg + 540) % 360) - 180;
+    if (Math.abs(df * PXD) > lim) continue;
+    dots[n].style.transform = `translateX(${df * PXD}px)`; dots[n].style.opacity = clamp(1.3 - dd / 75, 0.35, 1); n++;
+  }
+  for (; n < dots.length; n++) dots[n].style.opacity = 0;
+}
+function layoutNav() {
+  const nav = $("nav"), hud = $("hud");
+  if (hud.classList.contains("hidden")) { nav.style.top = "16px"; nav.style.left = "50%"; return; }
+  const L = hud.firstElementChild.getBoundingClientRect(), R = hud.lastElementChild.getBoundingClientRect(), w = nav.offsetWidth || 380;
+  if (R.left - L.right >= w + 24 && Math.abs(L.top - R.top) < 20) {
+    nav.style.top = "14px"; nav.style.left = `${clamp(innerWidth / 2, L.right + 12 + w / 2, R.left - 12 - w / 2)}px`;
+  } else { nav.style.top = `${Math.max(L.bottom, R.bottom) + 8}px`; nav.style.left = "50%"; }
+}
+$("next").addEventListener("click", () => {
+  const o = objective();
+  aimAt(o.pos, o.key === "inti" ? inti.position.y + INTI.headTop - 0.4 : undefined); sfx.click();
+  showCard({ ico: icon(o.ico, o.col, 48), kicker: o.zone ? "Pista · la brújula marca la zona" : "Objetivo · sigue la brújula", title: o.label, text: o.hint, ms: 9000 });
+});
+
+// ---------- etiquetas flotantes en el mundo ----------
 const tagLayer = $("tags");
 const tags = stations.map((s) => {
   const el = document.createElement("div");
   el.className = "tag glass";
-  el.innerHTML = `${icon(s.v.id, COLORS[s.v.id], 40)}<div><div class="t">${s.v.station}</div><div class="s">Pista ${s.i + 1} · por investigar</div></div>`;
+  el.classList.add("only"); el.innerHTML = icon(s.v.id, COLORS[s.v.id], 44);
   tagLayer.appendChild(el);
-  return { el, anchor: s.pos.clone().add(new THREE.Vector3(0, s.v.id === "runoff" ? 7 : 10.5, 0)), s };
+  return { el, anchor: s.pos.clone().add(new THREE.Vector3(0, s.v.id === "runoff" ? 7 : 10.5, 0)), s, max: 170, when: () => !stationLocked(s) };
 });
-const intiTag = document.createElement("div");
-intiTag.className = "tag glass";
-intiTag.innerHTML = `${avatar(38)}<div><div class="t">Inti</div><div class="s">guardián del río</div></div>`;
-tagLayer.appendChild(intiTag);
-tags.push({ el: intiTag, anchor: inti.position.clone().add(new THREE.Vector3(0, 2.75, 0)), s: null });
+function addTag(html, anchor, max, extra = {}) {
+  const el = document.createElement("div"); el.className = "tag glass"; el.innerHTML = html; tagLayer.appendChild(el);
+  const t = { el, anchor, s: null, max, ...extra }; tags.push(t); return t;
+}
+const intiTagEntry = addTag(`${avatar(38)}<div><div class="t">Inti</div><div class="s">guardián del río</div></div>`, new THREE.Vector3(), 170, { inti: true });
+OPEN_HOUSES.forEach((h) => { h.tag = addTag(icon("home", COLORS.star, 44), h.tagAnchor, 70); h.tag.el.classList.add("only"); });
+addTag(icon("mountain", COLORS.snow, 44), new THREE.Vector3(MIRADOR.x, MIRADOR.y + 3.6, MIRADOR.z), 90).el.classList.add("only");
 
 const vtmp = new THREE.Vector3();
 function updateTags() {
   const show = mode === "explore" || mode === "dialog";
   const wv = innerWidth, hv = innerHeight;
-  const dialogOpen = !$("dialog").classList.contains("hidden");
-  const hudBottom = $("hud").getBoundingClientRect().bottom + 12;
-  const bottomSafe = dialogOpen ? hv - 200 : hv - 180;   // deja libre diálogo, indicador y botones
-  // Primero se mide todo (lecturas) y al final se escribe cada estilo una sola vez:
-  // mezclar escrituras y lecturas reiniciaba la transición de opacidad en cada cuadro.
+  const navB = $("nav").classList.contains("hidden") ? 0 : $("nav").getBoundingClientRect().bottom;
+  const hudBottom = Math.max($("hud").getBoundingClientRect().bottom, navB) + 12;
+  const bottomSafe = hv - 190;   // deja libre indicador, barra de herramientas y joystick
+  intiTagEntry.anchor.copy(inti.position).add(new THREE.Vector3(0, INTI.headTop + 0.45, 0));
+  // Primero se mide todo (lecturas) y al final se escribe cada estilo una sola vez.
   const cand = [];
   for (const t of tags) {
     t.show = false;
-    if (!show) continue;
+    if (!show || (t.inti && dlg) || (t.when && !t.when())) continue;
     const dist = camera.position.distanceTo(t.anchor);
     vtmp.copy(t.anchor).project(camera);
-    if (vtmp.z >= 1 || dist > 170 || dist < 3) continue;
+    if (vtmp.z >= 1 || dist > t.max || dist < 3) continue;
     const x = (vtmp.x * 0.5 + 0.5) * wv, y = (-vtmp.y * 0.5 + 0.5) * hv;
     const sc = clamp(28 / dist, 0.55, 1.05);
     const w = t.el.offsetWidth * sc, h = t.el.offsetHeight * sc;
@@ -710,47 +1303,45 @@ function updateTags() {
     if (box.t < hudBottom || box.b > bottomSafe || box.l < 8 || box.r > wv - 8) continue;
     cand.push({ t, dist, box, x, y, sc });
   }
-  // De la más cercana a la más lejana: si un cartel tapa a otro, se oculta el lejano.
   cand.sort((a, b) => a.dist - b.dist);
   const placed = [];
-  // Inti cuenta como obstáculo: ningún cartel lejano le tapa la cara.
-  const top = inti.position.clone().add(new THREE.Vector3(0, 2.35, 0)).project(camera);
+  const top = inti.position.clone().add(new THREE.Vector3(0, INTI.headTop, 0)).project(camera);
   const bot = inti.position.clone().project(camera);
-  if (show && top.z < 1 && bot.z < 1) {
+  if (show && top.z < 1 && bot.z < 1) {   // Inti cuenta como obstáculo: ningún cartel lejano le tapa la cara
     const yt = (-top.y * 0.5 + 0.5) * hv, yb = (-bot.y * 0.5 + 0.5) * hv, xc = (bot.x * 0.5 + 0.5) * wv, hw = (yb - yt) * 0.32;
-    const intiDist = camera.position.distanceTo(inti.position);
-    placed.push({ l: xc - hw, r: xc + hw, t: yt, b: yb, dist: intiDist, inti: true });
+    placed.push({ l: xc - hw, r: xc + hw, t: yt, b: yb, dist: camera.position.distanceTo(inti.position), inti: true });
+  }
+  for (const id of ["bubble", "card"]) {   // el globo y la tarjeta también son obstáculos para los carteles
+    const el = $(id); if (el.classList.contains("hidden")) continue;
+    const r = el.getBoundingClientRect(); placed.push({ l: r.left, r: r.right, t: r.top, b: r.bottom });
   }
   for (const c of cand) {
-    if (placed.some((p) => (!p.inti || (c.t.s !== null && p.dist < c.dist)) && c.box.l < p.r + 6 && c.box.r > p.l - 6 && c.box.t < p.b + 6 && c.box.b > p.t - 6)) continue;
-    placed.push(c.box);
-    c.t.show = true;
+    if (placed.some((p) => (!p.inti || (!c.t.inti && p.dist < c.dist)) && c.box.l < p.r + 6 && c.box.r > p.l - 6 && c.box.t < p.b + 6 && c.box.b > p.t - 6)) continue;
+    placed.push(c.box); c.t.show = true;
     c.t.el.style.transform = `translate(${c.x}px, ${c.y}px) translate(-50%, -100%) scale(${c.sc})`;
   }
-  for (const t of tags) {
-    const o = t.show ? "1" : "0";
-    if (t.el.style.opacity !== o) t.el.style.opacity = o;
-  }
+  for (const t of tags) { const o = t.show ? "1" : "0"; if (t.el.style.opacity !== o) t.el.style.opacity = o; }
 }
 
-// ---------- diálogo con escritura progresiva ----------
+// ---------- diálogo: globo sobre la cabeza de Inti (o cuadro abajo si no se le ve) ----------
 let dlg = null;
 function say(lines, done) {
-  dlg = { lines, i: 0, shown: 0, done, typing: true, tick: 0 };
-  $("dialog").classList.remove("hidden");
-  $("dlgLine").textContent = "";
+  dlg = { lines, i: 0, shown: 0, done, tick: 0 };
+  setDialogText("");
   mode = "dialog";
+  aimAt(inti.position, inti.position.y + INTI.headTop - 0.35);   // mirar a Inti a la cara
   syncChrome();
 }
+function setDialogText(txt) { $("dlgLine").textContent = txt; $("bubbleText").textContent = txt; }
 function advanceDialog() {
   if (!dlg) return;
   const line = dlg.lines[dlg.i];
-  if (dlg.shown < line.length) { dlg.shown = line.length; $("dlgLine").textContent = line; return; }
+  if (dlg.shown < line.length) { dlg.shown = line.length; setDialogText(line); return; }
   dlg.i++; dlg.shown = 0;
   sfx.click();
   if (dlg.i >= dlg.lines.length) {
     const done = dlg.done; dlg = null;
-    $("dialog").classList.add("hidden");
+    $("dialog").classList.add("hidden"); $("bubble").classList.add("hidden");
     mode = "explore"; syncChrome();
     done && done();
   }
@@ -759,80 +1350,295 @@ function updateDialog(dt) {
   if (!dlg) return;
   const line = dlg.lines[dlg.i];
   if (dlg.shown < line.length) {
-    dlg.shown = Math.min(line.length, dlg.shown + dt * 42);
-    $("dlgLine").textContent = line.slice(0, Math.floor(dlg.shown));
-    dlg.tick += dt; if (dlg.tick > 0.07) { dlg.tick = 0; sfx.type(); }
+    dlg.shown = Math.min(line.length, dlg.shown + dt * 38);
+    setDialogText(line.slice(0, Math.floor(dlg.shown)));
+    dlg.tick += dt; if (dlg.tick > 0.11) { dlg.tick = 0; sfx.type(); }
   }
 }
+function positionBubble() {
+  const bubble = $("bubble"), box = $("dialog");
+  if (!dlg) { bubble.classList.add("hidden"); box.classList.add("hidden"); return; }
+  const anchor = inti.position.clone(); anchor.y += INTI.headTop + 0.3;
+  const dist = camera.position.distanceTo(anchor);
+  vtmp.copy(anchor).project(camera);
+  let ok = vtmp.z < 1 && dist < 32, x = 0, y = 0;
+  if (ok) {
+    x = (vtmp.x * 0.5 + 0.5) * innerWidth; y = (-vtmp.y * 0.5 + 0.5) * innerHeight;
+    const w = bubble.offsetWidth || 340, h = bubble.offsetHeight || 110;
+    const hudB = $("hud").getBoundingClientRect().bottom + 12;
+    if (x < -40 || x > innerWidth + 40) ok = false;
+    x = clamp(x, w / 2 + 12, innerWidth - w / 2 - 12);
+    y = Math.max(y, hudB + h);
+    if (y > innerHeight - 30) ok = false;
+  }
+  bubble.classList.toggle("hidden", !ok); box.classList.toggle("hidden", ok);
+  if (ok) bubble.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
+}
 $("dialog").addEventListener("click", advanceDialog);
+$("bubble").addEventListener("click", advanceDialog);
 
 // ---------- elementos que dependen del modo ----------
 function syncChrome() {
   const exploring = mode === "explore";
-  $("hud").classList.toggle("hidden", mode === "title" || mode === "cine");
-  const left = stations.filter((s) => !s.solved);
-  $("next").classList.toggle("hidden", !exploring || auto !== null);
-  $("nextText").textContent = left.length ? `Ir a la pista ${left[0].i + 1}` : "Volver con Inti";
+  $("hud").classList.toggle("hidden", ["title", "cine", "look", "inspect"].includes(mode));
+  $("nav").classList.toggle("hidden", !exploring);
+  $("hotbar").classList.toggle("hidden", !exploring);
+  $("joy").classList.toggle("hidden", !exploring || !coarse);
+  $("hint").style.visibility = exploring ? "" : "hidden";   // la ayuda de teclas solo se ve al explorar
   if (!exploring) $("prompt").classList.add("hidden");
+  if (exploring) updateNav();
+  layoutNav();
 }
 
 let hintTimer = null;
 function showHint() {
-  if (matchMedia("(pointer: coarse)").matches) return;
+  if (coarse) return;
   $("hint").classList.remove("hidden"); $("hint").style.opacity = 1;
   clearTimeout(hintTimer);
-  hintTimer = setTimeout(() => { $("hint").style.opacity = 0; setTimeout(() => $("hint").classList.add("hidden"), 1000); }, 12000);
+  hintTimer = setTimeout(() => { $("hint").style.opacity = 0; setTimeout(() => $("hint").classList.add("hidden"), 1000); }, 16000);
 }
+
+// ---------- todo lo que se puede usar al acercarse ----------
+// Las pistas se desbloquean en orden: solo se ve e investiga la siguiente (y las ya resueltas).
+const stationLocked = (s) => stations.some((x) => x.i < s.i && !x.solved);
+function stationNeed(s) {
+  const tool = TOOL_FOR[s.v.id];
+  if (s.solved || !tool) return "ok";
+  if (!inventory.has(tool)) return "missing";
+  return equipped === tool ? "ok" : "equip";
+}
+function useStation(s) {
+  const need = stationNeed(s), tool = TOOL_FOR[s.v.id], t = TOOLS[tool];
+  if (need === "missing") {
+    sfx.miss();
+    return showCard({ ico: icon(t.icon, COLORS.ko, 48), kicker: "Te falta una herramienta", title: `Necesitas ${the(tool)}`, text: HIDE[tool].hint, ms: 8000 });
+  }
+  if (need === "equip") {
+    sfx.miss(); renderHotbar(tool);
+    return showCard({ ico: icon(t.icon, COLORS[t.icon], 48), kicker: "Llévala en la mano", title: `Equipa ${the(tool)}`, text: coarse ? "Tócalo en la barra de herramientas." : `Pulsa la tecla ${SLOTS.indexOf(tool) + 1} o haz clic en la barra de abajo.`, ms: 6000 });
+  }
+  openClue(s);
+}
+const INTERACT = [];
+stations.forEach((s) => INTERACT.push({ pos: () => s.pos, r: s.v.id === "runoff" ? 11 : 9, act: () => useStation(s), when: () => !stationLocked(s),
+  key: () => (stationNeed(s) === "equip" && !coarse ? String(SLOTS.indexOf(TOOL_FOR[s.v.id]) + 1) : "E"),
+  label: () => { const n = stationNeed(s), k = TOOL_FOR[s.v.id]; return s.solved ? "Ver otra vez" : !k ? "Investigar" : n === "missing" ? `Necesitas ${the(k)}` : n === "equip" ? `Equipa ${the(k)}` : `Medir con ${the(k)}`; } }));
+INTERACT.push({ pos: () => inti.position, r: 4.2, label: () => "Hablar con Inti", act: () => talkToInti(), inti: true });
+PICKUPS.forEach((p) => INTERACT.push({ pos: () => p, r: 2.4, when: () => !p.taken, label: () => `Tomar ${the(p.kind)}`, act: () => takeTool(p) }));
+ANIMALS.forEach((a) => INTERACT.push({ pos: () => a.a.group.position, r: 3.2, label: () => `Acariciar a la ${a.kind}`, act: () => pet(a) }));
+LOOKS.forEach((l) => INTERACT.push({ pos: () => l.pos, r: l.r, label: () => l.label, act: () => inspect(l) }));
+INTERACT.push({ pos: () => MIRADOR.use, r: 2.4, label: () => "Usar los binoculares", act: () => binoculars() });
+// Lo que aparece como punto dorado en la brújula cuando estás cerca
+const NEARBY = [
+  ...LOOKS.map((l) => ({ pos: () => l.pos, when: () => !found.has(l.id) })),
+  { pos: () => MIRADOR.use, when: () => !found.has("huascaran") },
+  ...PICKUPS.map((p) => ({ pos: () => p, when: () => !p.taken && Math.hypot(p.x - player.x, p.z - player.z) < 25 })),
+];
 
 let near = null;
 function updatePrompt() {
-  if (mode !== "explore" || auto) { $("prompt").classList.add("hidden"); near = null; return; }
-  let best = null, bd = 12;
-  for (const s of stations) { const d = Math.hypot(s.pos.x - player.x, s.pos.z - player.z); if (d < bd) { bd = d; best = s; } }
-  const dInti = Math.hypot(inti.position.x - player.x, inti.position.z - player.z);
-  if (!best && dInti < 7) best = "inti";
+  if (mode !== "explore") { $("prompt").classList.add("hidden"); near = null; return; }
+  let best = null, bk = 1;
+  for (const it of INTERACT) {
+    if (it.when && !it.when()) continue;
+    const p = it.pos(), k = Math.hypot(p.x - player.x, p.z - player.z) / it.r;
+    if (k < bk) { bk = k; best = it; }
+  }
   if (best !== near) {
     near = best;
-    if (!best) $("prompt").classList.add("hidden");
-    else {
-      $("promptText").textContent = best === "inti" ? "Hablar con Inti" : best.solved ? "Ver otra vez" : "Investigar";
-      const p = $("prompt"); p.classList.add("hidden"); void p.offsetWidth; p.classList.remove("hidden");
-    }
+    const p = $("prompt");
+    if (!best) p.classList.add("hidden");
+    else { p.classList.add("hidden"); void p.offsetWidth; p.classList.remove("hidden"); }
+  }
+  if (near) {
+    const txt = near.label(), key = near.key ? near.key() : "E";
+    if ($("promptText").textContent !== txt) $("promptText").textContent = txt;
+    if ($("promptKey").textContent !== key) $("promptKey").textContent = key;
   }
 }
 $("prompt").addEventListener("click", () => interact());
-function interact() {
-  if (!near) return;
-  if (near === "inti") return talkToInti();
-  openClue(near);
-}
-$("next").addEventListener("click", () => {
-  const left = stations.filter((s) => !s.solved);
-  if (left.length) walkTo(left[0]);
-  else { auto = { x: inti.position.x + 3, z: inti.position.z - 6, face: Math.atan2(3, -6), station: null, inti: true }; }
-  syncChrome();
-});
+function interact() { if (near) near.act(); }
 
 function talkToInti() {
   const left = stations.filter((s) => !s.solved).length;
   if (!left) return finale();
-  say([left === stations.length
-    ? "Sigue el río río abajo. Las luces de colores marcan cada estación."
-    : `¡Vas bien! Te falta${left > 1 ? "n" : ""} ${left} pista${left > 1 ? "s" : ""}. Busca la próxima luz.`]);
+  const o = objective();
+  say([left === stations.length ? "Mira la brújula de arriba: el ícono te marca hacia dónde ir y a cuántos metros." : `¡Vas bien! Te falta${left > 1 ? "n" : ""} ${left} pista${left > 1 ? "s" : ""}.`,
+    o.zone ? o.hint : "Y si ves un brillo dorado, acércate: hay cosas por descubrir."]);
+}
+// Inti se acerca para la conversación final
+function bringInti() {
+  const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+  const x = player.x + fx * 4.2, z = player.z + fz * 4.2;
+  inti.position.set(x, groundHeight(x, z), z);
 }
 
-function toast(text, ico) {
-  const t = document.createElement("div");
-  t.className = "toast glass"; t.innerHTML = `${ico}<span>${text}</span>`;
-  document.body.appendChild(t); setTimeout(() => t.remove(), 2300);
+// ---------- tarjetas (descubrimientos, herramientas, avisos) ----------
+let cardTimer = null;
+function showCard({ ico, kicker, title, text, ms = 8000 }) {
+  const c = $("card");
+  c.innerHTML = `${ico}<div class="ct"><div class="k">${kicker}</div><b>${title}</b><p>${text}</p></div><button class="x" aria-label="Cerrar">${glyph("close", 14)}</button>`;
+  const navB = $("nav").classList.contains("hidden") ? 0 : $("nav").getBoundingClientRect().bottom;
+  c.style.top = `${Math.max($("hud").getBoundingClientRect().bottom, navB) + 10}px`;
+  c.classList.remove("hidden"); c.classList.remove("in"); void c.offsetWidth; c.classList.add("in");
+  clearTimeout(cardTimer); cardTimer = setTimeout(() => c.classList.add("hidden"), ms);
+  c.querySelector(".x").onclick = () => c.classList.add("hidden");
 }
 function addScore(n) {
   score += n; $("scoreVal").textContent = score;
   const el = $("score"); el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump");
 }
+let bagNew = 0;
+function bagBadge(n = 1) { bagNew += n; const b = $("bagBadge"); b.textContent = bagNew; b.classList.toggle("hidden", !bagNew); }
+function giveTool(kind) {
+  inventory.add(kind); bagBadge(); sfx.pickup(); renderHotbar(kind);
+  showCard({ ico: icon(TOOLS[kind].icon, COLORS[TOOLS[kind].icon], 48), kicker: "Nueva herramienta", title: TOOLS[kind].name,
+    text: TOOLS[kind].desc });
+}
+function takeTool(p) {
+  if (p.taken) return;
+  p.taken = true; scene.remove(p.mesh, p.halo, ...(p.extra || []));
+  giveTool(p.kind);
+}
+// Marca un descubrimiento. Devuelve true si es nuevo.
+function markFound(id) {
+  if (found.has(id) || !DISC.some((x) => x.id === id)) return false;
+  found.add(id); addScore(25); bagBadge();
+  MARKERS.filter((m) => m.id === id).forEach((m) => scene.remove(m.m));
+  return true;
+}
+function discover(id) {
+  if (!markFound(id)) return;
+  const d = DISC.find((x) => x.id === id); sfx.discover();
+  showCard({ ico: icon(d.ico, d.col, 48), kicker: `Descubrimiento ${found.size} de ${DISC.length} · +25`, title: d.name, text: d.fact, ms: 10000 });
+}
+function pet(a) {
+  const p = a.a.group.position;
+  puffHearts(p.x, p.y + a.a.height, p.z); sfx.hum();
+  a.wait = 3; a.look = 3;
+  aimAt(p, p.y + a.a.height * 0.7);
+  discover(a.kind);
+}
+function toggleBag(force) {
+  const bag = $("bag"), open = force ?? bag.classList.contains("hidden");
+  if (!open) { bag.classList.add("hidden"); if (mode !== "clue") { $("veil").classList.add("hidden"); document.body.classList.remove("modal"); } return; }
+  bagNew = 0; bagBadge(0);
+  const tools = Object.entries(TOOLS).map(([k, t]) => `<div class="slotc ${inventory.has(k) ? "" : "off"}">${icon(t.icon, inventory.has(k) ? COLORS[t.icon] : COLORS.neutral, 46)}
+      <div><b>${t.name}</b><span>${inventory.has(k) ? t.desc : HIDE[k].hint}</span></div></div>`).join("");
+  const disc = DISC.map((d) => found.has(d.id)
+    ? `<div class="slotc">${icon(d.ico, d.col, 40)}<div><b>${d.name}</b><span>${d.fact}</span></div></div>`
+    : `<div class="slotc off">${icon("search", COLORS.neutral, 40)}<div><b>???</b><span>Sigue explorando el valle.</span></div></div>`).join("");
+  bag.innerHTML = `<button class="close" id="bClose" aria-label="Cerrar">${glyph("close", 18)}</button>
+    <div class="head" style="display:flex;gap:14px;align-items:center">${icon("bag", COLORS.star, 52)}<h2 class="display">Mochila</h2></div>
+    <h3>Herramientas · ${inventory.size} de ${Object.keys(TOOLS).length}</h3><div class="grid2">${tools}</div>
+    <h3>Descubrimientos · ${found.size} de ${DISC.length}</h3><div class="grid2">${disc}</div>`;
+  bag.classList.remove("hidden"); $("veil").classList.remove("hidden"); document.body.classList.add("modal");
+  $("bClose").onclick = () => toggleBag(false);
+}
+$("bagBtn").onclick = () => toggleBag();
+
+// ---------- inspección: la cámara se acerca al objeto y aparece su ficha ----------
+let insp = null;
+function inspect(l) {
+  if (mode !== "explore") return;
+  const d = DISC.find((x) => x.id === l.id), isNew = markFound(l.id);
+  mode = "inspect"; aim = null; syncChrome(); $("card").classList.add("hidden");
+  const far = camera.aspect < 1 ? clamp(1.1 / camera.aspect, 1, 2.2) : 1;
+  let from = l.from && (l.id === "quenua" ? l.from.clone() : l.focus.clone().add(l.from.clone().sub(l.focus).multiplyScalar(far)));
+  if (!from) {   // acercarse desde el lado donde está el jugador
+    const dx = player.x - l.focus.x, dz = player.z - l.focus.z, m = Math.hypot(dx, dz) || 1, dist = l.dist * Math.min(far, 1.5);
+    from = new THREE.Vector3(l.focus.x + (dx / m) * dist, 0, l.focus.z + (dz / m) * dist);
+    from.y = Math.max(groundHeight(from.x, from.z) + 1.2, l.focus.y - 2 + (l.up || 0));
+  }
+  insp = { ready: false };
+  flyTo(from.clone(), l.focus, 1.0, () => { if (insp) insp.ready = true; });
+  isNew ? sfx.discover() : sfx.open();
+  $("inspIco").innerHTML = icon(d.ico, d.col, 54);
+  $("inspKicker").textContent = isNew ? `Descubrimiento ${found.size} de ${DISC.length} · +25` : "Ya lo descubriste";
+  $("inspTitle").textContent = d.name; $("inspText").textContent = d.fact;
+  $("inspKey").textContent = coarse ? "Toca para continuar" : "E · continuar";
+  const el = $("inspect"); el.classList.remove("hidden"); el.classList.remove("in"); void el.offsetWidth; el.classList.add("in");
+}
+function endInspect() {
+  if (!insp) return;
+  insp = null; $("inspect").classList.add("hidden");
+  const eye = new THREE.Vector3(player.x, groundHeight(player.x, player.z) + EYE, player.z);
+  const cp = Math.cos(player.pitch), fwd = new THREE.Vector3(-Math.sin(player.yaw) * cp, Math.sin(player.pitch), -Math.cos(player.yaw) * cp);
+  flyTo(eye, eye.clone().add(fwd), 0.6, () => { mode = "explore"; syncChrome(); });
+}
+$("inspect").addEventListener("click", endInspect);
+
+// ---------- binoculares del mirador: mirar, acercar y reconocer los nevados ----------
+let look = null;
+const peakEls = PEAKS.map((p) => { const el = document.createElement("div"); el.className = "plabel" + (p.main ? " main" : ""); el.innerHTML = `<b></b><span></span>`; el.querySelector("b").textContent = p.name; el.querySelector("span").textContent = p.alt; $("binocLabels").appendChild(el); return el; });
+function binoculars() {
+  if (mode !== "explore") return;
+  mode = "look"; aim = null; syncChrome(); $("card").classList.add("hidden");
+  const main = PEAKS.find((p) => p.main) || { pos: new THREE.Vector3(MIRADOR.eye.x + 100, MIRADOR.eye.y + 40, MIRADOR.eye.z) };
+  const dx = main.pos.x - MIRADOR.eye.x, dz = main.pos.z - MIRADOR.eye.z;
+  look = { fov0: camera.fov, fov: 26, cur: 26, yaw: Math.atan2(-dx, -dz) + 0.22, pitch: Math.atan2(main.pos.y - MIRADOR.eye.y, Math.hypot(dx, dz)) - 0.05, held: 0, drag: null };
+  layoutBinoc();
+  $("binoc").classList.remove("hidden");
+  $("binocHint").textContent = coarse ? "Arrastra para mirar · usa + y − para acercar" : "Arrastra para mirar · rueda del ratón para acercar · E para salir";
+}
+function layoutBinoc() {
+  const W = innerWidth, H = innerHeight, single = W < H * 0.9;
+  const r = single ? Math.min(W * 0.46, H * 0.3) : Math.min(W * 0.26, H * 0.4), cy = H / 2, c1 = single ? W / 2 : W / 2 - r * 0.78, c2 = single ? W / 2 : W / 2 + r * 0.78;
+  if (look) Object.assign(look, { r, c1, c2, cy });
+  $("binocSvg").setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const blur = Math.max(6, r * 0.07), rr = r - blur * 0.6;
+  $("binocSvg").innerHTML = `<defs><filter id="bf" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="${blur}"/></filter>
+    <mask id="bm"><rect width="${W}" height="${H}" fill="#fff"/><g filter="url(#bf)"><circle cx="${c1}" cy="${cy}" r="${rr}" fill="#000"/><circle cx="${c2}" cy="${cy}" r="${rr}" fill="#000"/></g></mask></defs>
+    <rect width="${W}" height="${H}" fill="#05070c" mask="url(#bm)"/>
+    <g stroke="rgba(255,255,255,.75)" stroke-width="1.5"><line x1="${W / 2 - 14}" y1="${cy}" x2="${W / 2 - 4}" y2="${cy}"/><line x1="${W / 2 + 4}" y1="${cy}" x2="${W / 2 + 14}" y2="${cy}"/><line x1="${W / 2}" y1="${cy - 14}" x2="${W / 2}" y2="${cy - 4}"/><line x1="${W / 2}" y1="${cy + 4}" x2="${W / 2}" y2="${cy + 14}"/></g>`;
+}
+function zoomLook(dir) { if (!look) return; look.fov = clamp(look.fov * (dir > 0 ? 1.18 : 0.85), 7, 38); sfx.zoom(); }
+function updateLook(dt) {
+  look.cur += (look.fov - look.cur) * Math.min(1, dt * 8);
+  camera.fov = look.cur; camera.updateProjectionMatrix();
+  camera.position.copy(MIRADOR.eye);
+  camera.rotation.set(look.pitch, look.yaw, 0);
+  camera.updateMatrixWorld();
+  const W = innerWidth, H = innerHeight;
+  let best = null, bd = look.r * 0.3;
+  PEAKS.forEach((p, i) => {
+    const el = peakEls[i];
+    vtmp.copy(p.pos).project(camera);
+    const x = (vtmp.x * 0.5 + 0.5) * W, y = (-vtmp.y * 0.5 + 0.5) * H;
+    const inside = vtmp.z < 1 && (Math.hypot(x - look.c1, y - look.cy) < look.r * 0.9 || Math.hypot(x - look.c2, y - look.cy) < look.r * 0.9);
+    el.style.opacity = inside ? 1 : 0;
+    if (!inside) return;
+    el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
+    const d = Math.hypot(x - W / 2, y - look.cy); if (d < bd) { bd = d; best = i; }
+  });
+  peakEls.forEach((el, i) => el.classList.toggle("focus", i === best));
+  look.held = best != null && PEAKS[best].main ? look.held + dt : 0;
+  if (look.held > 0.6 && !found.has("huascaran")) discover("huascaran");
+}
+function endLook() {
+  if (!look) return;
+  camera.fov = look.fov0; camera.updateProjectionMatrix();
+  player.yaw = look.yaw; player.pitch = clamp(look.pitch, -0.3, 0.5);
+  look = null; $("binoc").classList.add("hidden"); mode = "explore"; syncChrome();
+}
+{
+  const b = $("binoc");
+  b.addEventListener("pointerdown", (e) => { if (!look || e.target.closest("button")) return; look.drag = { x: e.clientX, y: e.clientY }; try { b.setPointerCapture(e.pointerId); } catch {} });
+  b.addEventListener("pointermove", (e) => {
+    if (!look?.drag) return;
+    const k = (look.cur / 60) * 0.0042, dx = e.clientX - look.drag.x, dy = e.clientY - look.drag.y; look.drag = { x: e.clientX, y: e.clientY };
+    look.yaw -= dx * k; look.pitch = clamp(look.pitch - dy * k, -0.5, 1.2);
+  });
+  const up = () => { if (look) look.drag = null; };
+  b.addEventListener("pointerup", up); b.addEventListener("pointercancel", up);
+  b.addEventListener("wheel", (e) => { e.preventDefault(); zoomLook(Math.sign(e.deltaY)); }, { passive: false });
+  $("binocIn").addEventListener("click", () => zoomLook(-1));
+  $("binocOut").addEventListener("click", () => zoomLook(1));
+  $("binocExit").addEventListener("click", endLook);
+}
 
 // =====================================================================
-// Panel de pista: predecir -> revelar
+// Panel de pista: predecir -> medir -> revelar
 // =====================================================================
 const fmt = (x, d = 0) => x.toLocaleString("es-PE", { minimumFractionDigits: d, maximumFractionDigits: d });
 const signed = (x, d = 0) => (x > 0 ? "+" : x < 0 ? "−" : "") + fmt(Math.abs(x), d);
@@ -846,8 +1652,9 @@ const short = (v) => (v.direction === "flat" ? "igual" : v.id === "temp" ? `${si
 const valueText = (v, x) => (v.id === "temp" ? `${fmt(x, 1)}&nbsp;°C` : `${fmt(x)}&nbsp;mm`);
 
 function openClue(st) {
-  if (mode === "clue") return;
-  mode = "clue"; auto = null; syncChrome();
+  if (mode !== "explore") return;
+  mode = "clue"; aim = null; hand.use = 1; syncChrome();
+  $("card").classList.add("hidden");
   $("veil").classList.remove("hidden"); document.body.classList.add("modal");
   const p = $("panel");
   p.classList.remove("hidden");
@@ -859,12 +1666,12 @@ function closePanel() {
   mode = "explore"; syncChrome();
   if (stations.every((s) => s.solved) && !closePanel.done) {
     closePanel.done = true;
-    setTimeout(() => say(["¡Lo lograste, detective! Ya tienes todas las pistas.", "Vamos a mirar el valle desde arriba para cerrar el caso."], finale), 300);
+    setTimeout(() => { bringInti(); say(["¡Lo lograste, detective! Ya tienes todas las pistas.", "Vamos a mirar el valle desde arriba para cerrar el caso."], finale); }, 300);
   }
 }
 
-function header(st) {
-  return `<button class="close" aria-label="Cerrar" id="pClose">${glyph("close", 18)}</button>
+function header(st, closable = true) {
+  return `${closable ? `<button class="close" aria-label="Cerrar" id="pClose">${glyph("close", 18)}</button>` : ""}
     <div class="head">${icon(st.v.id, COLORS[st.v.id], 68)}
       <div><div class="kicker">Pista ${st.i + 1} de ${stations.length} · ${st.v.station}</div>
       <h2 class="display">${st.v.name}</h2></div></div>`;
@@ -879,9 +1686,21 @@ function renderAsk(st) {
   $("pClose").onclick = closePanel;
   p.querySelectorAll(".choice").forEach((b) => b.addEventListener("click", () => {
     st.guess = b.dataset.k; st.solved = true;
-    renderReveal(st, true);
+    renderMeasure(st);
   }));
 }
+function renderMeasure(st) {
+  const p = $("panel"); p.dataset.phase = "measure";
+  const tool = TOOLS[TOOL_FOR[st.v.id]];
+  p.innerHTML = `${header(st, false)}
+    <div class="measure"><div class="spin" aria-hidden="true"></div>
+      <div style="flex:1;min-width:0"><div class="q" style="margin:0 0 12px">Midiendo con ${tool ? the(TOOL_FOR[st.v.id]) : "el satélite"}…</div>
+      <div class="mbar"><div></div></div>
+      <div class="sub" style="font-size:.95rem;margin-top:10px">Comparando con ${st.v.end - st.v.start + 1} años de datos de la NASA</div></div></div>`;
+  sfx.measure();
+  setTimeout(() => { if ($("panel").dataset.phase === "measure") renderReveal(st, true); }, 1500);
+}
+
 
 function renderReveal(st, fresh) {
   const v = st.v, p = $("panel"); p.dataset.phase = "reveal";
@@ -921,8 +1740,7 @@ function renderReveal(st, fresh) {
   if (ok) setTimeout(() => addScore(100), 950);
   $("tracker").querySelector(`[data-i="${st.i}"]`).classList.add("done");
   tags[st.i].el.classList.add("done");
-  tags[st.i].el.querySelector(".s").textContent = `Pista ${st.i + 1} · resuelta`;
-  st.ring.material.color.set("#4ade80"); st.beam.material.color.set("#4ade80");
+  st.ring.material.color.set("#4ade80"); st.beam.material.uniforms.uColor.value.set("#4ade80");
   if (allRight) setTimeout(() => addScore(100), 1600);
 }
 
@@ -992,8 +1810,9 @@ function sparkSVG(v, color) {
 // Final: vista aérea, veredicto y máquina del tiempo
 // =====================================================================
 function finale() {
-  mode = "finale"; auto = null; syncChrome();
+  mode = "finale"; aim = null; syncChrome();
   $("hint").classList.add("hidden");
+  $("card").classList.add("hidden"); toggleBag(false);
   const fz = 30, look = new THREE.Vector3(riverX(fz) + 45, 40, fz - 30);
   flyTo(new THREE.Vector3(riverX(fz) - 60, 92, fz + 70), look, 3.2, () => {});
   sfx.win();
@@ -1009,7 +1828,7 @@ function finale() {
     <p>La época seca será la más difícil para Huaraz, el riego y la energía.</p>
     <div class="chain">${VARS.map((v, k) => `<div class="n" style="animation-delay:${0.2 + k * 0.12}s">${icon(v.id, COLORS[v.id], 44)}
       <div class="v ${v.direction}">${short(v)}</div><div class="l">${v.name}</div></div>`).join("")}</div>
-    <div class="scorebox">${icon("trophy", COLORS.star, 52)}<div><div class="rank">${rank}</div><div class="pts">${score} de ${MAX} puntos</div></div></div>
+    <div class="scorebox">${icon("trophy", COLORS.star, 52)}<div><div class="rank">${rank}</div><div class="pts">${score} de ${MAX} puntos · ${found.size} de ${DISC.length} descubrimientos</div></div></div>
     ${temp ? `<div class="timebox">
       <div class="row">${icon("time", COLORS.snow, 40)}<div><div class="kicker" style="font-size:.74rem;letter-spacing:.12em;color:var(--muted);text-transform:uppercase">Máquina del tiempo</div>
       <div class="yr" id="tmYear">${temp.start}</div></div></div>
@@ -1070,7 +1889,7 @@ function openScience() {
     <ul>
       <li>Quitamos el ciclo de las estaciones: cada mes se compara con su propio promedio.</li>
       <li>Prueba de Mann-Kendall con corrección de Hamed-Rao: ¿hay una tendencia sostenida o es azar?</li>
-      <li>Pendiente de Sen: cuánto cambia, resistente a años extremos. “Antes” y “ahora” salen de esa línea.</li>
+      <li>Pendiente de Sen: cuánto cambia, resistente a años extremos. Los valores de antes y de ahora salen de esa línea.</li>
       <li>Certeza: 5 puntos si la probabilidad de azar es menor a 0.1&nbsp;%, 3 puntos si es menor a 5&nbsp;%.</li>
     </ul>
     <h3>Lo que hay que tener en cuenta</h3>
@@ -1079,6 +1898,7 @@ function openScience() {
       <li>Las celdas son grandes (25–60 km): mezclan nevados, valles y quebradas.</li>
       <li>Fenómenos como El Niño pesan mucho en series cortas, como la de lluvia.</li>
       <li>La línea de nieve del mapa es ilustrativa: unos 150 m más arriba por cada °C.</li>
+      <li>El relieve del juego, sus casas y la ubicación de los nevados con nombre también son ilustrativos.</li>
     </ul>`;
   s.classList.remove("hidden");
   $("veil").classList.remove("hidden"); document.body.classList.add("modal");
@@ -1092,40 +1912,11 @@ $("sciBtn").onclick = openScience;
 $("veil").addEventListener("click", () => { if (!$("science").classList.contains("hidden")) closeScience(); });
 
 // =====================================================================
-// Sonido (sintetizado, sin archivos)
+// Sonido (música andina y efectos sintetizados en audio.js)
 // =====================================================================
-let AC = null, wind = null;
-function audio() {
-  if (!AC) {
-    AC = new (window.AudioContext || window.webkitAudioContext)();
-    const len = AC.sampleRate * 2, buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
-    let last = 0; for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; }
-    const src = AC.createBufferSource(); src.buffer = buf; src.loop = true;
-    const lp = AC.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 500;
-    wind = AC.createGain(); wind.gain.value = 0.05;
-    src.connect(lp).connect(wind).connect(AC.destination); src.start();
-  }
-  return AC;
-}
-function tone(f, dur = 0.12, type = "sine", vol = 0.07, when = 0) {
-  if (!soundOn || !AC) return;
-  const t = AC.currentTime + when, o = AC.createOscillator(), g = AC.createGain();
-  o.type = type; o.frequency.setValueAtTime(f, t);
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(AC.destination); o.start(t); o.stop(t + dur + 0.02);
-}
-const sfx = {
-  click: () => tone(720, 0.07, "triangle", 0.05),
-  type: () => tone(1100, 0.025, "square", 0.012),
-  open: () => { tone(440, 0.12, "triangle", 0.06); tone(660, 0.16, "triangle", 0.05, 0.08); },
-  reveal: () => [392, 523, 659].forEach((f, i) => tone(f, 0.2, "triangle", 0.06, i * 0.09)),
-  win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.25, "triangle", 0.07, i * 0.1)),
-  miss: () => { tone(330, 0.2, "sawtooth", 0.03); tone(247, 0.3, "sawtooth", 0.03, 0.12); },
-};
 $("sndBtn").onclick = () => {
-  soundOn = !soundOn;
-  $("sndBtn").innerHTML = glyph(soundOn ? "sound" : "mute", 24);
-  if (wind) wind.gain.value = soundOn ? 0.05 : 0;
+  audio.setEnabled(!audio.enabled);
+  $("sndBtn").innerHTML = glyph(audio.enabled ? "sound" : "mute", 24);
 };
 
 // =====================================================================
@@ -1135,19 +1926,20 @@ const introLines = [
   "¡Hola, detective! Soy Inti, guardián del río Santa.",
   "Detrás de mí está la Cordillera Blanca. Sus glaciares dan agua a todo este valle.",
   "La gente dice que el río ya no es el mismo. ¿Será cierto o solo fueron años malos?",
-  `La NASA mide este valle desde el espacio. Dejó ${stations.length} pistas a lo largo del río.`,
-  "En cada estación, primero apuesta qué pasó. Luego mira lo que dicen los datos.",
+  `La NASA mide este valle desde el espacio y dejó ${stations.length} pistas a lo largo del río.`,
+  "Toma este termómetro. Para medir en una pista tienes que llevar la herramienta en la mano.",
+  "La brújula de arriba te marca el camino. Y explora: si ves un brillo dorado, acércate.",
 ];
 
 $("startBtn").addEventListener("click", () => {
-  audio(); sfx.click();
+  audio.start(); sfx.click();
   $("title").classList.add("hidden");
   mode = "cine"; syncChrome();
-  const eye = new THREE.Vector3(player.x, terrainH(player.x, player.z) + 1.75, player.z);
-  const look = inti.position.clone().add(new THREE.Vector3(0, 1.55, 0));
-  player.pitch = Math.atan2(look.y - eye.y, Math.hypot(look.x - eye.x, look.z - eye.z));
-  flyTo(eye, look, 3.0, () => {
-    say(introLines, () => { showHint(); syncChrome(); });
+  const eye = new THREE.Vector3(player.x, groundHeight(player.x, player.z) + EYE, player.z);
+  const face = inti.position.clone().add(new THREE.Vector3(0, INTI.headTop - 0.35, 0));
+  player.pitch = Math.atan2(face.y - eye.y, Math.hypot(face.x - eye.x, face.z - eye.z));
+  flyTo(eye, face, 3.0, () => {
+    say(introLines, () => { giveTool("termometro"); showHint(); syncChrome(); });
   });
 });
 
@@ -1163,9 +1955,99 @@ function titleCam(dt) {
 function resize() {
   const w = innerWidth, h = innerHeight;
   renderer.setSize(w, h, false); camera.aspect = w / h;
-  camera.fov = w < 700 ? 78 : 68; camera.updateProjectionMatrix();
+  if (!look) camera.fov = w < 700 ? 78 : 68;
+  camera.updateProjectionMatrix();
+  handCam.aspect = w / h; handCam.updateProjectionMatrix();
+  if (look) layoutBinoc();
+  layoutNav();
 }
 addEventListener("resize", resize); resize();
+
+// ---------- vida del valle en cada cuadro ----------
+function updateAnimals(dt, t) {
+  for (const a of ANIMALS) {
+    const g = a.a.group;
+    const dp = Math.hypot(player.x - a.x, player.z - a.z);
+    let moving = false;
+    if (a.look > 0 || dp < 3) {            // se queda mirando al detective
+      a.look = Math.max(0, (a.look || 0) - dt);
+      a.yaw += angDiff(Math.atan2(player.x - a.x, player.z - a.z), a.yaw) * Math.min(1, dt * 3);
+      a.graze = Math.max(0, a.graze - dt * 2);
+    } else if (a.wait > 0) {
+      a.wait -= dt; a.graze = Math.min(1, a.graze + dt * 0.8);
+    } else {
+      const dx = a.tx - a.x, dz = a.tz - a.z, d = Math.hypot(dx, dz);
+      a.graze = Math.max(0, a.graze - dt * 2);
+      if (d < 0.4) {
+        a.wait = 2 + Math.random() * 6;
+        const z = lerp(PASTURE.z0, PASTURE.z1, Math.random()); a.tz = z; a.tx = riverX(z) + lerp(PASTURE.d0, PASTURE.d1, Math.random());
+      } else {
+        const want = Math.atan2(dx, dz); a.yaw += angDiff(want, a.yaw) * Math.min(1, dt * 2.5);
+        if (Math.abs(angDiff(want, a.yaw)) < 0.6) { a.x += Math.sin(a.yaw) * 0.9 * dt; a.z += Math.cos(a.yaw) * 0.9 * dt; moving = true; }
+      }
+    }
+    a.col.x = a.x; a.col.z = a.z;
+    g.position.set(a.x, terrainH(a.x, a.z), a.z); g.rotation.y = a.yaw;
+    a.a.update(dt, t, { moving, grazing: a.graze });
+  }
+  for (const v of VIZ) {
+    const dp = Math.hypot(player.x - v.x, player.z - v.z);
+    if (!v.hop && dp < 7 && mode === "explore") {
+      const ax = (v.x - player.x) / (dp || 1), az = (v.z - player.z) / (dp || 1);
+      const tz = clamp(v.z + az * 6, Z_MIN + 20, Z_MAX - 20), tx = clamp(v.x + ax * 6, riverX(tz) + 14, riverX(tz) + 34);
+      v.hop = { t: 0, x0: v.x, z0: v.z, x1: tx, z1: tz }; v.yaw = Math.atan2(ax, az); sfx.hop();
+      if (!found.has("vizcacha")) discover("vizcacha");
+    }
+    let y = terrainH(v.x, v.z);
+    if (v.hop) {
+      v.hop.t += dt / 0.7; const k = Math.min(1, v.hop.t);
+      v.x = lerp(v.hop.x0, v.hop.x1, k); v.z = lerp(v.hop.z0, v.hop.z1, k);
+      y = terrainH(v.x, v.z) + Math.sin(k * Math.PI) * 1.2;
+      if (k >= 1) v.hop = null;
+    }
+    v.v.group.position.set(v.x, y, v.z); v.v.group.rotation.y = v.yaw;
+  }
+  for (const c of CONDORS) {
+    const a = t * c.sp + c.ph, x = c.cx + Math.cos(a) * c.r, z = c.cz + Math.sin(a) * c.r, y = c.h + Math.sin(t * 0.3 + c.ph) * 6;
+    c.c.group.position.set(x, y, z);
+    c.c.group.rotation.set(0, Math.atan2(-Math.sin(a), Math.cos(a)), 0); c.c.group.rotateZ(0.32);   // inclinado hacia el centro del giro
+    c.c.update(dt, t, Math.sin(t * 0.25 + c.ph) > 0.85);
+    // descubrir al cóndor al mirarlo un momento
+    if ((mode === "explore" || mode === "look") && !found.has("condor")) {
+      vtmp.set(x, y, z).sub(camera.position); const dist = vtmp.length(); vtmp.normalize();
+      const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+      c.seen = fwd.dot(vtmp) > (mode === "look" ? 0.995 : 0.985) && dist < 320 ? (c.seen || 0) + dt : 0;
+      if (c.seen > 0.7) discover("condor");
+    }
+  }
+  for (let k = hearts.length - 1; k >= 0; k--) {
+    const h = hearts[k]; h.t += dt;
+    if (h.t < 0) continue;
+    h.s.position.y += dt * 0.8; h.s.material.opacity = Math.max(0, 1 - h.t / 1.3);
+    if (h.t > 1.3) { scene.remove(h.s); hearts.splice(k, 1); }
+  }
+  for (let k = ripples.length - 1; k >= 0; k--) {
+    const r = ripples[k]; r.t += dt;
+    r.r.scale.setScalar(1 + r.t * 3 * r.size); r.r.material.opacity = Math.max(0, 0.7 * (1 - r.t));
+    if (r.t > 1) { scene.remove(r.r); ripples.splice(k, 1); }
+  }
+  for (const m of MARKERS) { m.m.position.y = m.y + Math.sin(t * 2 + m.y) * 0.25; m.m.rotation.y = t * 1.5; }
+  for (const p of PICKUPS) if (!p.taken) {
+    if (!p.flat) { p.mesh.rotation.y = t * 1.2; p.mesh.position.y = p.y + Math.sin(t * 2.4) * 0.06; }
+    p.halo.material.opacity = 0.45 + 0.3 * Math.sin(t * 3); p.halo.scale.setScalar(1 + 0.15 * Math.sin(t * 3));
+    if (p.mesh.userData.spin) p.mesh.userData.spin.rotation.y = t * 6;
+  }
+  // puertas: entreabiertas de lejos, se abren del todo al acercarse
+  for (const h of OPEN_HOUSES) {
+    const want = Math.hypot(player.x - h.door.x, player.z - h.door.z) < 3.6 ? 1 : 0;
+    if (want !== h.target) { h.target = want; sfx.door(); }
+    h.open += (h.target - h.open) * Math.min(1, dt * 4);
+    h.hinge.rotation.y = -(0.22 + h.open * 1.4);
+    if (!h.visited && insideBox(h.inner, player.x, player.z)) { h.visited = true; h.tag.el.classList.add("done"); }
+  }
+  // el río suena más cerca de la orilla
+  audio.river(smooth(26, 3, Math.abs(player.x - riverX(player.z))) * (player.z < 245 ? 1 : 0));
+}
 
 const clock = new THREE.Clock();
 // Calidad automática: si el equipo no da abasto (p. ej. gráficos integrados), baja resolución y luego sombras.
@@ -1182,38 +2064,53 @@ function frame() {
   const raw = clock.getDelta(), dt = Math.min(raw, 0.05), t = clock.elapsedTime;
   if (mode !== "title" || loaded) adaptQuality(raw);
   if (mode === "title") titleCam(dt);
+  else if (mode === "look") updateLook(dt);
   else if (!updateCine(dt)) {
     if (mode === "explore") updatePlayer(dt);
-    else if (mode === "dialog" || mode === "clue") placeCamera(dt, false);
+    else if (mode === "dialog") { updateAim(dt); placeCamera(dt, false); }
+    else if (mode === "clue") placeCamera(dt, false);
   }
   if (mode === "cine" && !cine) mode = "explore";
   updateDialog(dt);
   updatePrompt();
-  updateTags();
-  if (mode === "explore" && $("next").classList.contains("hidden") !== (auto !== null)) syncChrome();
+  updateAnimals(dt, t);
+  updateNav();
 
   waterTex.offset.y -= dt * 0.35;
   updateSun(camera.position.x, camera.position.z);
   for (const s of stations) {
     s.prop.userData.anim && s.prop.userData.anim(t);
-    s.ring.rotation.z = t * 0.6;
+    const locked = stationLocked(s);
+    s.ring.visible = !locked; s.beam.visible = !locked && !s.solved;   // solo brilla la próxima pista
     s.ring.material.opacity = 0.35 + 0.2 * Math.sin(t * 3 + s.i);
-    s.beam.material.opacity = (0.12 + 0.06 * Math.sin(t * 2 + s.i)) * smooth(10, 45, camera.position.distanceTo(s.pos));   // se desvanece al acercarse
+    s.beam.material.uniforms.uOpacity.value = (0.14 + 0.06 * Math.sin(t * 2 + s.i)) * smooth(10, 45, camera.position.distanceTo(s.pos));
   }
-  const wave = mode === "dialog" || (mode === "explore" && near === "inti");
-  inti.position.y = terrainH(inti.position.x, inti.position.z);
+  const talking = !!dlg && dlg.shown < dlg.lines[dlg.i].length;
+  const waving = (mode === "explore" && near?.inti) || (!!dlg && dlg.i === 0 && dlg.shown < 18);
+  inti.position.y = groundHeight(inti.position.x, inti.position.z);
   inti.rotation.y = Math.atan2(camera.position.x - inti.position.x, camera.position.z - inti.position.z);
-  updateInti(dt, wave);
+  INTI.update(dt, t, { talking, waving });
 
   renderer.render(scene, camera);
+  // la herramienta en la mano se dibuja encima del mundo, en una pasada aparte
+  if (mode === "explore" || mode === "clue") {
+    updateHand(dt);
+    if (hand.pivot.visible && mode === "explore") {
+      handScene.environment = scene.environment;
+      renderer.autoClear = false; renderer.clearDepth(); renderer.render(handScene, handCam); renderer.autoClear = true;
+    }
+  }
+  positionBubble();
+  updateTags();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
 // Ganchos para pruebas automáticas
 window.__game = {
-  get mode() { return mode; }, stations, player, inti, INTI, camera,
-  walkTo: (i) => walkTo(stations[i]), open: (i) => openClue(stations[i]),
+  get mode() { return mode; }, get equipped() { return equipped; }, get score() { return score; }, get aim() { return aim; },
+  stations, player, inti, INTI, camera, inventory, found, PICKUPS, OPEN_HOUSES, ANIMALS, SPOTS, MIRADOR, PEAKS, LOOKS, hand,
+  tp: (x, z, yaw) => { player.x = x; player.z = z; if (yaw != null) player.yaw = yaw; player.y = 0; },
   skipDialog: () => { while (dlg) { dlg.shown = 1e9; advanceDialog(); } },
-  finale,
+  objective, interact, finale, discover, equip, groundHeight, terrainH, riverX,
 };

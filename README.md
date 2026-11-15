@@ -20,7 +20,7 @@ Recorres el valle con Inti, el guardián del río, y en cada una de las 4 estaci
 ## Cómo correrlo
 
 ```bash
-python -m http.server 8765 --bind 127.0.0.1 -d web
+python serve.py
 ```
 
 - Juego: http://127.0.0.1:8765

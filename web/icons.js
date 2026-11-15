@@ -27,6 +27,11 @@ const G = {
   science: `<path d="M26 14h12M28 14v12L17 46a4 4 0 0 0 3.6 5.8h22.8A4 4 0 0 0 47 46L36 26V14" fill="none" stroke="#fff" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>
             <path d="M21 40h22" stroke="#fff" stroke-width="3" stroke-linecap="round"/>`,
   chart: `<path d="M14 48h36" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/><path d="M17 40l9-11 8 6 12-15" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`,
+  paw: `<circle cx="20" cy="26" r="5.5" fill="#fff"/><circle cx="30" cy="17" r="5.5" fill="#fff"/><circle cx="42" cy="18" r="5.5" fill="#fff"/><circle cx="49" cy="29" r="5" fill="#fff"/><path d="M33 31c8 0 14 8 14 14 0 6-5 7-9 6-3-1-3-2-5-2s-2 1-5 2c-4 1-9 0-9-6 0-6 6-14 14-14Z" fill="#fff"/>`,
+  bird: `<path d="M6 30c9-7 18-8 26-4 8-4 17-3 26 4-9-1-15 1-19 5l-7 9-7-9c-4-4-10-6-19-5Z" fill="#fff"/>`,
+  leaf: `<path d="M15 49C15 27 29 14 50 14c0 21-13 35-35 35Z" fill="#fff"/><path d="M16 48l22-22" stroke="#7fb37a" stroke-width="3" stroke-linecap="round"/>`,
+  home: `<path d="M11 32L32 14l21 18" fill="none" stroke="#fff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 30v19h28V30" fill="#fff"/><rect x="28" y="36" width="8" height="13" rx="1.5" fill="#7a9cc6"/>`,
+  bag: `<rect x="11" y="33" width="7" height="15" rx="3.5" fill="#fff"/><rect x="46" y="33" width="7" height="15" rx="3.5" fill="#fff"/><path d="M19 27c0-8 6-13 13-13s13 5 13 13v21a6 6 0 0 1-6 6H25a6 6 0 0 1-6-6Z" fill="#fff"/><path d="M19 31c4 4 8.5 5.5 13 5.5S41 35 45 31" fill="none" stroke="#c8a14a" stroke-width="3"/><rect x="27" y="41" width="10" height="8" rx="2.5" fill="#c8a14a"/>`,
   time: `<circle cx="32" cy="32" r="16" fill="none" stroke="#fff" stroke-width="3.6"/><path d="M32 23v10l7 5" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>`,
 };
 
