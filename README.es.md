@@ -71,7 +71,7 @@ Este proyecto del equipo **Fuerza Espacial** responde al reto del NASA Space App
 |---|---|---|
 | **1. Selección de datos** | Elegimos cinco productos NASA y revisamos y descartamos tres que habrían confundido el análisis (ver [Qué sí y qué no podemos afirmar](#qué-sí-y-qué-no-podemos-afirmar)). | `data/`, `descargas/` |
 | **2. Flujo estadístico** | Anomalías mensuales, prueba de Mann-Kendall con corrección de Hamed-Rao, pendiente de Sen con intervalo del 95 %, puntaje de certeza de 1 a 5. | `analisis/`, `build_data.py` |
-| **3. Juego 3D** | JavaScript puro y Three.js, sin paso de compilación. Seis estaciones, predicciones, revelación de evidencia y máquina del tiempo de la línea de nieve. | `web/` |
+| **3. Juego 3D** | JavaScript puro y Three.js, sin paso de compilación. Recorrido en primera persona por el valle con colisiones, seis estaciones, predicciones, revelación de evidencia y máquina del tiempo de la línea de nieve. | `web/` |
 | **4. Explorador de datos** | Vista mes a mes de cada serie con zoom, búsqueda de fechas, comparación y descarga en CSV. | `web/datos.html` |
 | **5. Pista falsa de El Niño** | Una sexta estación muestra que 2017, el año más lluvioso de la serie, no es una tendencia: con datos hasta 2018 la lluvia parecía subir, con la serie completa baja. | `web/game.js` |
 | **6. ¿Dato o mito?** | Cinco frases que se oyen en el valle, cada una respondida como dato, mito o *no hay pruebas suficientes*, con la cifra que la respalda. | `web/game.js` |
@@ -80,9 +80,11 @@ Este proyecto del equipo **Fuerza Espacial** responde al reto del NASA Space App
 | **9. Tarjeta para compartir, río según el año, época seca y de lluvias** | Al terminar se descarga una tarjeta PNG con tu rango de detective y tus 3 hallazgos. La máquina del tiempo cambia también el nivel del río según el agua subterránea de cada año, y un botón de época cambia el paisaje entre lluvias y época seca (mayo a septiembre) con promedios mensuales. | `web/card.js`, `web/game.js` |
 | **10. Laboratorio** | Tres experimentos: *Haz que los datos mientan* (elige año de inicio y fin y mira cambiar la tendencia y el p-valor; encuentra la ventana que invierte el veredicto), *Mira desde el espacio* (deslizador antes y después con imágenes NASA GIBS de la Cordillera Blanca) y *Escucha 45 años* (temperatura como notas que suben, agua subterránea como agua que se apaga). | `web/lab.js` |
 | **11. Tu zona** | Carga tus propios CSV de NASA Giovanni (temperatura, lluvia IMERG, agua subterránea o escorrentía GLDAS) en el Laboratorio y el juego se reconstruye con ellos: la misma prueba de Mann-Kendall con corrección de Hamed-Rao y pendiente de Sen, ejecutada en el navegador (`zona.js`, verificada contra los resultados de Python), una estación por cada variable que aportes y las imágenes GIBS del Laboratorio centradas en tu caja geográfica. No se sube nada a ningún servidor. Un botón de ejemplo carga series reales de Giovanni de la cuenca del Rímac (Lima), incluidas en `web/ejemplos/rimac/`. Los personajes locales, los nombres en quechua y las estaciones de El Niño y nieve se omiten en otras regiones, y un botón vuelve a la cuenca del Santa. El relieve 3D sigue siendo el valle andino ilustrativo, pero se adapta al clima de la zona comparado con el Santa: la línea de nieve se mueve con la temperatura media (unos 154 m por °C), el suelo se ve más seco con menos lluvia, el río se angosta o ensancha según el agua subterránea o la escorrentía, y un cartel muestra el nombre de la zona. |
-| **12. Sonido natural y regulable** | El ambiente se rediseñó como viento suave, un arroyo lejano y algunos pájaros, todo sintetizado con WebAudio (sin archivos). Un panel junto al botón de sonido tiene controles de volumen general, ambiente y efectos; los ajustes se recuerdan. |
-| **13. Personajes locales en 3D** | Cada estación tiene una figura de pocos polígonos (sombrero, chal o pollera) cerca, que mira hacia donde te paras y saluda cuando te acercas. Se ocultan al jugar con datos de tu propia zona. |
+| **12. Música andina y sonido regulable** | Música sintetizada en el navegador (quena, charango y bombo con reverberación de valle), río, viento y pájaros, todo con WebAudio y sin archivos de audio. Un panel junto al botón de sonido tiene controles de volumen general, música, río y viento, y efectos, un interruptor para los pájaros y un botón de silencio; los ajustes se recuerdan. | `web/audio.js` |
+| **13. Personajes locales en 3D** | Inti, el guardián del río, habla con un globo de diálogo, y los seis personajes locales (Rosa, Don Aurelio, el profesor Lucho, Mario, Doña Felicia...) están en el valle como pobladores en 3D con los que puedes conversar. Se ocultan al jugar con datos de tu propia zona. | `web/actors.js`, `web/personas.js` |
 | **14. Fácil para quien juega por primera vez y para el jurado** | Tutorial de 3 pasos (moverse, investigar y qué significa la certeza de 1 a 5), contador "Pista 2 de 6", una brújula que apunta a la siguiente pista y marca los metros que faltan, una columna de luz que late sobre ella, herramientas en la mano desde una barra rápida, joystick en pantalla en celulares y tablets. Las palabras técnicas (Mann-Kendall, p-valor, pendiente de Sen, anomalía, certeza) muestran una explicación de una línea al pasar el ratón, enfocarlas o tocarlas, y cada resultado enlaza a su fuente en la NASA y muestra su p-valor y pendiente de Sen. |
+| **15. Un valle para explorar** | Cada estación necesita su herramienta de medición en la mano (termómetro, pluviómetro, sonda de nivel, correntómetro), que se recoge en el valle y se elige en una barra inferior; una mochila muestra herramientas y descubrimientos. Los brillos dorados marcan descubrimientos (+25 puntos cada uno), entre ellos llamas y alpacas, un cóndor, una vizcacha, una Puya raimondii, queñuales, una choza, un mirador con binoculares que nombra los nevados (Huascarán, Huandoy, Chopicalqui...) y dos casas en las que se puede entrar. | `web/game.js`, `web/actors.js` |
+| **16. El paisaje del agua** | Objetos que cuentan la historia del agua sin palabras: una laguna de origen glaciar en la ladera este que crece con la máquina del tiempo del final, marcas de piedra que muestran hasta dónde llegaba el hielo en 1990, 2005 y 2025 (ilustrativas), una acequia con compuerta que va de la laguna a la chacra de Doña Felicia y baja en la época seca, una estación meteorológica junto a la pista de temperatura (caseta, veleta, anemómetro, pluviómetro), andenes con papa y maíz que se pueden subir, un puente colgante de cuerda y un cartel "Río Santa · Callejón de Huaylas" a la entrada. Cinco de ellos son descubrimientos nuevos con un dato breve (por ejemplo, la laguna Palcacocha pasó de unos 0.08 km² en 1995 a 0.49 km² en 2018). | `web/game.js` |
 
 <details>
 <summary><b>El juego, paso a paso</b></summary>
@@ -268,7 +270,9 @@ flowchart TD
 
 ```
 ├── web/                    Juego 3D y explorador de datos (HTML + JS + Three.js, sin build)
-│   ├── index.html, game.js     juego: valle, Inti, estaciones, pistas, ¿dato o mito? y final
+│   ├── index.html, game.js     juego: valle, Inti, estaciones, herramientas, descubrimientos, ¿dato o mito? y final
+│   ├── actors.js               personajes y objetos 3D: Inti, pobladores, animales, plantas andinas, herramientas
+│   ├── audio.js                música andina y efectos sintetizados (WebAudio)
 │   ├── i18n.js                 textos en español e inglés (juego y explorador)
 │   ├── zona.js                 port a JS del análisis de Giovanni (Tu zona)
 │   ├── custom.js               carga la zona guardada antes del juego
@@ -277,8 +281,10 @@ flowchart TD
 │   ├── card.js                 imagen PNG de la tarjeta para compartir
 │   ├── personas.js             personajes locales y nombres de estaciones en quechua
 │   ├── datos.html, datos.js    explorador: zoom, búsqueda, tabla, CSV
+│   ├── ejemplos/rimac/         CSV reales de Giovanni para el ejemplo de Tu zona en un clic
 │   └── data.js                 datos generados por build_data.py (no editar a mano)
 ├── build_data.py           Convierte data/ en web/data.js con el análisis estadístico
+├── serve.py                Servidor local sin caché (python serve.py)
 ├── app.py                  Prototipo anterior en Streamlit
 ├── analisis/
 │   ├── trend_analysis.py       anomalías, Mann-Kendall Hamed-Rao, Sen (núcleo)
