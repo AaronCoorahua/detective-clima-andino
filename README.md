@@ -19,6 +19,10 @@
 ![Languages](https://img.shields.io/badge/game-EN%20%2F%20ES-16a34a)
 ![Build](https://img.shields.io/badge/build%20step-none-lightgrey)
 
+### [Play it online](https://effortless-dragon-2387f1.netlify.app) &nbsp;·&nbsp; [Data explorer](https://effortless-dragon-2387f1.netlify.app/datos.html)
+
+[![Play online](https://img.shields.io/badge/play%20online-Netlify-00C7B7?style=for-the-badge&logo=netlify&logoColor=white)](https://effortless-dragon-2387f1.netlify.app)
+
 <img src="docs/img/juego.png" alt="Start screen of the Andean Climate Detective 3D game" width="820">
 
 [Summary](#project-summary) &nbsp;·&nbsp; [Challenge](#the-challenge) &nbsp;·&nbsp; [What we built](#what-we-built-so-far) &nbsp;·&nbsp; [Results](#what-we-found) &nbsp;·&nbsp; [Method](#method) &nbsp;·&nbsp; [Run it](#how-to-run-it) &nbsp;·&nbsp; [NASA data](#nasa-data-used) &nbsp;·&nbsp; [Limits](#limitations)
@@ -186,6 +190,8 @@ and Sen's slope is the median of all pairwise slopes:
 
 ## How to run it
 
+**Online, nothing to install:** [effortless-dragon-2387f1.netlify.app](https://effortless-dragon-2387f1.netlify.app) (game) and [datos.html](https://effortless-dragon-2387f1.netlify.app/datos.html) (data explorer). Works best on a laptop or desktop browser with WebGL; phones and tablets get an on-screen joystick.
+
 <details open>
 <summary><b>Play the game (nothing to install except Python)</b></summary>
 
@@ -200,7 +206,7 @@ python serve.py
 | Game | http://127.0.0.1:8765 (EN/ES button at top right; or add `?lang=en` / `?lang=es`) |
 | Data explorer | http://127.0.0.1:8765/datos.html |
 
-Three.js, textures, sky and character are bundled in `web/`, so it works offline. Only the typefaces load from Google Fonts. Press `Ctrl+C` in the terminal to stop the server.
+Three.js, textures, sky and character are bundled in `web/`, so it works offline. Only the typefaces (Google Fonts) and the satellite images in the Lab (NASA GIBS) need internet. Press `Ctrl+C` in the terminal to stop the server.
 
 <img src="docs/img/explorador.png" alt="Data explorer with the annual temperature series and its trend" width="820">
 
