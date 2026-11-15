@@ -78,6 +78,7 @@ Este proyecto del equipo **Fuerza Espacial** responde al reto del NASA Space App
 | **11. Tu zona** | Carga tus propios CSV de NASA Giovanni (temperatura, lluvia IMERG, agua subterránea o escorrentía GLDAS) en el Laboratorio y el juego se reconstruye con ellos: la misma prueba de Mann-Kendall con corrección de Hamed-Rao y pendiente de Sen, ejecutada en el navegador (`zona.js`, verificada contra los resultados de Python), una estación por cada variable que aportes y las imágenes GIBS del Laboratorio centradas en tu caja geográfica. No se sube nada a ningún servidor. Un botón de ejemplo carga series reales de Giovanni de la cuenca del Rímac (Lima), incluidas en `web/ejemplos/rimac/`. Los personajes locales, los nombres en quechua y las estaciones de El Niño y nieve se omiten en otras regiones, y un botón vuelve a la cuenca del Santa. El relieve 3D sigue siendo el valle andino ilustrativo, pero se adapta al clima de la zona comparado con el Santa: la línea de nieve se mueve con la temperatura media (unos 154 m por °C), el suelo se ve más seco con menos lluvia, el río se angosta o ensancha según el agua subterránea o la escorrentía, y un cartel muestra el nombre de la zona. |
 | **12. Sonido natural y regulable** | El ambiente se rediseñó como viento suave, un arroyo lejano y algunos pájaros, todo sintetizado con WebAudio (sin archivos). Un panel junto al botón de sonido tiene controles de volumen general, ambiente y efectos; los ajustes se recuerdan. |
 | **13. Personajes locales en 3D** | Cada estación tiene una figura de pocos polígonos (sombrero, chal o pollera) cerca, que mira hacia donde te paras y saluda cuando te acercas. Se ocultan al jugar con datos de tu propia zona. |
+| **14. Fácil para quien juega por primera vez y para el jurado** | Tutorial de 3 pasos (moverse, investigar y qué significa la certeza de 1 a 5), contador "Pista 2 de 6", una flecha con la distancia a la siguiente pista cuya columna de luz late, clic o toque en una estación para caminar hasta ella, joystick en pantalla en celulares y tablets. Las palabras técnicas (Mann-Kendall, p-valor, pendiente de Sen, anomalía, certeza) muestran una explicación de una línea al pasar el ratón, enfocarlas o tocarlas, y cada resultado enlaza a su fuente en la NASA y muestra su p-valor y pendiente de Sen. |
 
 <details>
 <summary><b>El juego, paso a paso</b></summary>
@@ -266,6 +267,7 @@ flowchart TD
 │   ├── zona.js                 port a JS del análisis de Giovanni (Tu zona)
 │   ├── custom.js               carga la zona guardada antes del juego
 │   ├── lab.js                  laboratorio: trampas de ventana, imágenes NASA GIBS, sonificación
+│   ├── glosario.js             glosario emergente de términos técnicos
 │   ├── card.js                 imagen PNG de la tarjeta para compartir
 │   ├── personas.js             personajes locales y nombres de estaciones en quechua
 │   ├── datos.html, datos.js    explorador: zoom, búsqueda, tabla, CSV
@@ -297,11 +299,23 @@ flowchart TD
 
 | Conjunto | Producto | Resolución | Acceso | DOI |
 |---|---|---|---|---|
-| Temperatura del aire a 2 m | MERRA-2 `M2TMNXSLV` v5.12.4 | ~50 km, mensual | GES DISC, Giovanni | [10.5067/AP1B0BA5PD2K](https://doi.org/10.5067/AP1B0BA5PD2K) |
+| Temperatura del aire a 2 m | MERRA-2 `M2TMNXSLV` v5.12.4 | 0.5° x 0.625° (~50 km), mensual | GES DISC, Giovanni | [10.5067/AP1B0BA5PD2K](https://doi.org/10.5067/AP1B0BA5PD2K) |
 | Precipitación | GPM IMERG Final `GPM_3IMERGM` v07 | 0.1°, mensual | GES DISC, Giovanni | [10.5067/GPM/IMERG/3B-MONTH/07](https://doi.org/10.5067/GPM/IMERG/3B-MONTH/07) |
 | Escorrentía subterránea y superficial | GLDAS Noah `GLDAS_NOAH025_M` v2.1 | 0.25°, mensual | GES DISC, Giovanni | [10.5067/SXAVCZFAQLNO](https://doi.org/10.5067/SXAVCZFAQLNO) |
 | Cobertura de nieve | MODIS Terra `MOD10A2` v6.1 | 500 m, 8 días | NSIDC DAAC, AppEEARS | [10.5067/MODIS/MOD10A2.061](https://doi.org/10.5067/MODIS/MOD10A2.061) |
 | Temperatura de superficie | MODIS Terra `MOD11A2` v6.1 | 1 km, 8 días | LP DAAC, AppEEARS | [10.5067/MODIS/MOD11A2.061](https://doi.org/10.5067/MODIS/MOD11A2.061) |
+| Agua subterránea, solo comparación (descartada) | GLDAS Noah `GLDAS_NOAH025_M` v2.0 | 0.25°, mensual | GES DISC, Giovanni | [10.5067/9SQ1B3ZXP2C5](https://doi.org/10.5067/9SQ1B3ZXP2C5) |
+| Imágenes satelitales del Laboratorio | Capas GIBS `MODIS_Terra_CorrectedReflectance_TrueColor` y `MODIS_Terra_NDSI_Snow_Cover` | 250 m a 500 m, diarias | [NASA GIBS](https://www.earthdata.nasa.gov/gibs) (WMS) | solo imágenes, no entran en la estadística |
+
+
+### Cómo citar los conjuntos de datos
+
+- Global Modeling and Assimilation Office (GMAO) (2015). *MERRA-2 tavgM_2d_slv_Nx: 2d, Monthly mean, Time-Averaged, Single-Level, Assimilation, Single-Level Diagnostics V5.12.4.* NASA GES DISC. https://doi.org/10.5067/AP1B0BA5PD2K
+- Huffman, G. J., Stocker, E. F., Bolvin, D. T., Nelkin, E. J. y Tan, J. (2023). *GPM IMERG Final Precipitation L3 1 month 0.1 degree x 0.1 degree V07.* NASA GES DISC. https://doi.org/10.5067/GPM/IMERG/3B-MONTH/07
+- Beaudoing, H. y Rodell, M. (2020). *GLDAS Noah Land Surface Model L4 monthly 0.25 x 0.25 degree, Version 2.1.* NASA GES DISC. https://doi.org/10.5067/SXAVCZFAQLNO
+- Beaudoing, H. y Rodell, M. (2019). *GLDAS Noah Land Surface Model L4 monthly 0.25 x 0.25 degree, Version 2.0.* NASA GES DISC. https://doi.org/10.5067/9SQ1B3ZXP2C5 (solo para la comparación 2.0 vs 2.1, descartada)
+- Hall, D. K. y Riggs, G. A. (2021). *MODIS/Terra Snow Cover 8-Day L3 Global 500m SIN Grid, Version 61.* NASA NSIDC DAAC. https://doi.org/10.5067/MODIS/MOD10A2.061
+- Wan, Z., Hook, S. y Hulley, G. (2021). *MODIS/Terra Land Surface Temperature/Emissivity 8-Day L3 Global 1km SIN Grid V061.* NASA LP DAAC. https://doi.org/10.5067/MODIS/MOD11A2.061
 
 **Herramientas y software:** Python, pandas, SciPy, pyMannKendall, Matplotlib, Three.js, JavaScript puro (módulos ES), NASA Giovanni, NASA AppEEARS.
 
@@ -318,7 +332,8 @@ flowchart TD
 - [ ] Pedir 15–20 puntos MODIS en el borde del glaciar y sumar el satélite Aqua (`MYD10A2`) para confirmar la tendencia de nieve.
 - [ ] Validar temperatura y lluvia con fuentes independientes (ERA5, CHIRPS) en el KNMI Climate Explorer.
 - [ ] Comparar con caudales medidos del río Santa (estaciones de la ANA) y con los inventarios de glaciares del INAIGEM.
-- [ ] Permitir que el usuario dibuje su propia zona y descargar los datos directamente desde las API de la NASA.
+- [x] Permitir que el jugador cargue su propia zona (Tu zona, con CSV de Giovanni).
+- [ ] Descargar los datos directamente desde las API de la NASA dentro del juego, sin pasar por Giovanni.
 
 ## Equipo
 
@@ -330,13 +345,17 @@ flowchart TD
 
 ## Referencias
 
-- Hamed, K. H. y Rao, A. R. (1998). A modified Mann-Kendall trend test for autocorrelated data. *Journal of Hydrology*, 204.
-- Sen, P. K. (1968). Estimates of the regression coefficient based on Kendall's tau. *Journal of the American Statistical Association*, 63.
-- Weatherhead, E. C. et al. (1998). Factors affecting the detection of trends. *Journal of Geophysical Research*, 103.
+- Hamed, K. H. y Rao, A. R. (1998). A modified Mann-Kendall trend test for autocorrelated data. *Journal of Hydrology*, 204(1-4), 182-196. https://doi.org/10.1016/S0022-1694(97)00125-X
+- Hussain, M. M. y Mahmud, I. (2019). pyMannKendall: a python package for non parametric Mann Kendall family of trend tests. *Journal of Open Source Software*, 4(39), 1556. https://doi.org/10.21105/joss.01556
+- Kendall, M. G. (1975). *Rank Correlation Methods*. Griffin, London.
+- Mann, H. B. (1945). Nonparametric tests against trend. *Econometrica*, 13(3), 245-259. https://doi.org/10.2307/1907187
+- Sen, P. K. (1968). Estimates of the regression coefficient based on Kendall's tau. *Journal of the American Statistical Association*, 63(324), 1379-1389. https://doi.org/10.1080/01621459.1968.10480934
+- Weatherhead, E. C. et al. (1998). Factors affecting the detection of trends: statistical considerations and applications to environmental data. *Journal of Geophysical Research: Atmospheres*, 103(D14), 17149-17161. https://doi.org/10.1029/98JD00995
 
 ## Agradecimientos
 
 - Datos de NASA GES DISC, NASA LP DAAC y NASA NSIDC DAAC, vía Giovanni y AppEEARS.
+- Reconocemos el uso de imágenes proporcionadas por los servicios Global Imagery Browse Services (GIBS) de la NASA, parte del Earth Science Data and Information System (ESDIS) de la NASA.
 - Bibliotecas: [Three.js](https://threejs.org/), [pyMannKendall](https://github.com/mmhs013/pyMannKendall), SciPy, pandas, Matplotlib.
 - Creado para el NASA Space Apps Challenge 2026. La NASA no respalda este proyecto. Space Apps es un hackatón internacional organizado por la NASA; el proyecto usa datos abiertos de la NASA bajo su política de datos públicos.
 

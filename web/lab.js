@@ -158,7 +158,13 @@ function renderTraps(body) {
     $("won").innerHTML = trap ? `<div class="won">${L("t_won", { a: w[0], b: w[1], name: nameOf(v).toLowerCase(), v: L(vd.v).toLowerCase(), s: L(full).toLowerCase() })}</div>` : n < N * 0.6 ? `<div class="warn">${L("t_short")}</div>` : "";
     if (trap && found !== "quiet" && ctx.win) ctx.win();
   };
-  const clampW = (a, b, which) => { if (b - a < 7) { if (which === "a") a = b - 7; else b = a + 7; } w[0] = Math.max(A[0][0], a); w[1] = Math.min(A[N - 1][0], b); };
+  const lo = A[0][0], hi = A[N - 1][0], MIN = Math.min(7, hi - lo);
+  // Ventana de al menos 8 años: si un extremo choca con el otro, lo empuja; solo se detiene en el borde del registro.
+  const clampW = (a, b, which) => {
+    a = Math.max(lo, Math.min(hi, a)); b = Math.max(lo, Math.min(hi, b));
+    if (b - a < MIN) { if (which === "a") { b = Math.min(hi, a + MIN); a = b - MIN; } else { a = Math.max(lo, b - MIN); b = a + MIN; } }
+    w[0] = a; w[1] = b;
+  };
   $("ra").addEventListener("input", (e) => { clampW(+e.target.value, w[1], "a"); upd("quiet"); });
   $("rb").addEventListener("input", (e) => { clampW(w[0], +e.target.value, "b"); upd("quiet"); });
   body.querySelectorAll(".chip").forEach((b) => b.addEventListener("click", () => { TS.id = b.dataset.v; renderTraps(body); }));

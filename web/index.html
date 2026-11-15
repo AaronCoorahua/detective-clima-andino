@@ -226,6 +226,8 @@ body.modal #hud > div{pointer-events:none;}
 .ztab{width:100%;border-collapse:collapse;font-size:.9rem;margin-top:6px;}.ztab td{padding:7px 8px;border-bottom:1px solid rgba(255,255,255,.1);}
 .zskip{margin:4px 0;padding-left:20px;font-size:.82rem;color:#fca5a5;}
 input[type=range]{width:100%;margin-top:8px;accent-color:#7dd3fc;height:28px;}
+input[type=range]{cursor:pointer;touch-action:manipulation;}
+@media (pointer:coarse){input[type=range]{height:40px;}}
 .actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;}
 .actions{display:grid!important;grid-template-columns:1fr 1fr 1.25fr;gap:8px!important;}
 .actions .btn{padding:11px 8px;font-size:.9rem;gap:6px;white-space:nowrap;}
@@ -304,6 +306,30 @@ input[type=range]{width:100%;margin-top:8px;accent-color:#7dd3fc;height:28px;}
   #score .ico{width:30px;height:30px;}
   .iconbtn{width:40px;height:40px;}
 }
+
+/* ---- tutorial, progreso, guía, joystick, glosario ---- */
+#prog{font-weight:700;font-size:.9rem;padding:8px 14px;white-space:nowrap;}
+#helpBtn{font-weight:800;font-size:1.15rem;color:#fff;}
+#guide{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:11;display:flex;align-items:center;gap:8px;padding:6px 14px 6px 8px;border-radius:18px;font-weight:700;font-size:.9rem;pointer-events:none;}
+#guideArrow{display:grid;place-items:center;transition:transform .12s linear;}
+#tut{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:rgba(5,10,22,.55);backdrop-filter:blur(3px);padding:16px;}
+#tut .tcard{max-width:520px;width:100%;padding:26px 26px 20px;border-radius:24px;}
+#tut .tstep{font-size:.78rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);}
+#tut h2{margin:6px 0 10px;font-size:1.6rem;}
+#tut p{line-height:1.55;color:#dbe7ff;margin:0 0 16px;}
+#tut kbd{display:inline-block;min-width:1.6em;padding:1px 6px;margin:0 2px;border-radius:6px;background:rgba(255,255,255,.14);font-family:inherit;font-weight:700;text-align:center;}
+#tut .tdots{display:flex;gap:6px;margin-bottom:16px;}#tut .tdots i{width:28px;height:5px;border-radius:3px;background:rgba(255,255,255,.18);}#tut .tdots i.on{background:#7dd3fc;}
+#tut .tcert{display:flex;gap:6px;margin:-4px 0 16px;}#tut .tcert span{flex:1;text-align:center;padding:6px 0;border-radius:10px;background:rgba(255,255,255,.08);font-size:.78rem;}#tut .tcert b{display:block;font-size:1.05rem;}
+#tut .tact{display:flex;justify-content:space-between;gap:10px;}
+#joy{position:fixed;left:22px;bottom:26px;z-index:12;width:128px;height:128px;border-radius:50%;background:rgba(255,255,255,.10);border:2px solid rgba(255,255,255,.28);touch-action:none;backdrop-filter:blur(4px);}
+#joyKnob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:rgba(125,211,252,.85);box-shadow:0 4px 14px rgba(0,0,0,.35);}
+.tag{pointer-events:none;cursor:pointer;}
+.gl{border-bottom:1.5px dotted rgba(125,211,252,.9);cursor:help;outline-offset:2px;}
+#glTip{position:fixed;z-index:60;padding:10px 12px;border-radius:12px;background:#0b1426;border:1px solid #2a3b5c;color:#e6efff;font-size:.86rem;line-height:1.45;box-shadow:0 10px 30px rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .12s;}
+#glTip.on{opacity:1;}
+.srcline{font-size:.82rem;color:var(--muted);margin-top:8px;}
+.skipnote{font-size:.9rem;color:var(--muted);margin:6px 0 12px;}
+@media (max-width:700px){#prog{display:none;}#guide{bottom:auto;top:84px;}}
 </style>
 </head>
 <body>
@@ -328,16 +354,21 @@ input[type=range]{width:100%;margin-top:8px;accent-color:#7dd3fc;height:28px;}
     <div class="glass pill" id="brand"><span id="brandIco"></span><b class="name" data-i18n="brand">Detective del Clima Andino</b></div>
     <div class="glass pill" id="score"><span id="scoreIco"></span><b id="scoreVal">0</b></div>
     <div class="glass pill" id="tracker"></div>
+    <div class="glass pill" id="prog" aria-live="polite"></div>
   </div>
   <div>
     <button class="glass iconbtn langbtn js-lang" id="langBtn" type="button">EN</button>
     <a class="glass iconbtn" id="dataBtn" href="datos.html" target="_blank" rel="noopener" title="Explorar los datos" aria-label="Explorar los datos" data-i18n-title="data_btn" data-i18n-aria="data_btn"></a>
     <button class="glass iconbtn" id="labBtn" title="Laboratorio" aria-label="Laboratorio" data-i18n-title="lab_btn" data-i18n-aria="lab_btn"></button>
     <button class="glass iconbtn" id="sciBtn" title="Cómo lo sabemos" aria-label="Cómo lo sabemos" data-i18n-title="sci_btn" data-i18n-aria="sci_btn"></button>
+    <button class="glass iconbtn" id="helpBtn" title="Cómo se juega" aria-label="Cómo se juega" data-i18n-title="help_btn" data-i18n-aria="help_btn">?</button>
     <button class="glass iconbtn" id="sndBtn" title="Sonido" aria-label="Sonido" data-i18n-title="snd_btn" data-i18n-aria="snd_btn"></button>
   </div>
 </header>
 
+<div id="guide" class="glass hidden" aria-hidden="true"><span id="guideArrow"><svg viewBox="0 0 24 24" width="26" height="26"><path d="M12 3l7 12h-4.5v6h-5v-6H5z" fill="#fbbf24"/></svg></span><span id="guideText"></span></div>
+<div id="joy" class="hidden" aria-hidden="true"><div id="joyKnob"></div></div>
+<div id="tut" class="hidden" role="dialog" aria-modal="true" aria-labelledby="tutTitle"></div>
 <div id="prompt" class="glass hidden"><kbd>E</kbd><span id="promptText">Investigar</span></div>
 <button id="next" class="btn hidden"><span id="nextText">Siguiente pista</span><span id="nextGly"></span></button>
 <div id="hint" class="glass hidden">

@@ -4,6 +4,7 @@ import { t, vt, locale, toggleLang, onLang, applyStatic, getLang, unitT } from "
 import { initLab, openLab } from "./lab.js";
 import { persona, quechua } from "./personas.js";
 import { makeCard } from "./card.js";
+import { autoGloss } from "./glosario.js";
 import { GLTFLoader } from "./vendor/addons/loaders/GLTFLoader.js";
 import { mergeGeometries, mergeVertices } from "./vendor/addons/utils/BufferGeometryUtils.js";
 
@@ -196,7 +197,9 @@ const RIVER_K = ZCLIM && ZCLIM.water != null ? Math.max(0.45, Math.min(1.25, Mat
 let snowAlt = SNOW0;
 let dryness = BASE_DRY;   // 0 = época de lluvias, 1 = época seca (pasto amarillento)
 
+let lastPaint = "";
 function paintTerrain() {
+  const key = `${snowAlt.toFixed(1)}|${dryness}`; if (key === lastPaint) return; lastPaint = key;
   const nrm = tGeo.attributes.normal;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
@@ -753,9 +756,27 @@ canvas.addEventListener("pointermove", (e) => {
   auto = null;
 });
 const endDrag = () => { drag = null; };
+// Tocar o hacer clic (sin arrastrar) en una estación o en Inti: el detective camina hasta allí
+let tap = null;
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+canvas.addEventListener("pointerdown", (e) => { tap = mode === "explore" ? { x: e.clientX, y: e.clientY, t: performance.now() } : null; });
+canvas.addEventListener("pointerup", (e) => {
+  if (!tap || mode !== "explore") return;
+  const moved = Math.hypot(e.clientX - tap.x, e.clientY - tap.y), dt = performance.now() - tap.t; tap = null;
+  if (moved > 10 || dt > 450) return;
+  const r = canvas.getBoundingClientRect();
+  ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const hit = ray.intersectObjects([...stations.map((st) => st.group), inti], true)[0];
+  if (!hit) return;
+  let o = hit.object; while (o && o !== inti && !stations.some((st) => st.group === o)) o = o.parent;
+  if (o === inti) goInti(); else { const st = stations.find((q) => q.group === o); if (st) walkTo(st); }
+  syncChrome();
+});
 canvas.addEventListener("pointerup", endDrag); canvas.addEventListener("pointercancel", endDrag);
 
 window.addEventListener("keydown", (e) => {
+  if (e.target instanceof Element && e.target.closest("input, textarea, select")) return;   // las flechas mueven el slider, no al jugador
   const k = e.key.toLowerCase();
   if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", "shift"].includes(k)) { keys.add(k); if (mode === "explore" && k !== "shift") auto = null; }
   if (k === "e" && mode === "explore") interact();
@@ -773,9 +794,10 @@ function updatePlayer(dt) {
   if (keys.has("a")) s -= 1;
   if (keys.has("arrowleft")) player.yaw += dt * 1.8;
   if (keys.has("arrowright")) player.yaw -= dt * 1.8;
+  if (joy.on) { f += joy.f; s += joy.s; }
   let moving = false;
-  if (f || s) {
-    const sp = (keys.has("shift") ? 22 : 11) * dt, len = Math.hypot(f, s);
+  if (Math.abs(f) > 0.05 || Math.abs(s) > 0.05) {
+    const len = Math.hypot(f, s), sp = (keys.has("shift") || len > 0.97 && joy.on && joy.run ? 22 : 11) * dt * Math.min(1, len);
     const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
     player.x += ((-sin * f + cos * s) / len) * sp;
     player.z += ((-cos * f - sin * s) / len) * sp;
@@ -854,6 +876,7 @@ intiTag.className = "tag glass";
 intiTag.innerHTML = `${avatar(38)}<div><div class="t">Inti</div><div class="s" data-i18n="inti_role">guardián del río</div></div>`;
 tagLayer.appendChild(intiTag);
 tags.push({ el: intiTag, anchor: inti.position.clone().add(new THREE.Vector3(0, 2.75, 0)), s: null });
+tags.forEach((tg) => tg.el.addEventListener("click", () => { if (mode !== "explore") return; tg.s ? walkTo(tg.s) : goInti(); syncChrome(); }));
 
 const vtmp = new THREE.Vector3();
 function updateTags() {
@@ -898,6 +921,8 @@ function updateTags() {
   for (const t of tags) {
     const o = t.show ? "1" : "0";
     if (t.el.style.opacity !== o) t.el.style.opacity = o;
+    const pe = t.show ? "auto" : "none";   // un cartel invisible no debe atrapar clics
+    if (t.el.style.pointerEvents !== pe) t.el.style.pointerEvents = pe;
   }
 }
 
@@ -942,6 +967,10 @@ function syncChrome() {
   $("next").classList.toggle("hidden", !exploring || auto !== null);
   $("nextText").textContent = left.length ? t("next_go", { n: left[0].i + 1 }) : t("next_back");
   if (!exploring) $("prompt").classList.add("hidden");
+  const solvedN = stations.filter((q) => q.solved).length;
+  $("prog").textContent = left.length ? t("prog", { i: Math.min(solvedN + 1, stations.length), n: stations.length }) : t("prog_done");
+  $("joy").classList.toggle("hidden", !(exploring && TOUCH));
+  if (!exploring) { joy.on = false; joy.f = joy.s = 0; $("joyKnob").style.transform = ""; }
 }
 
 let hintTimer = null;
@@ -978,9 +1007,10 @@ function interact() {
 $("next").addEventListener("click", () => {
   const left = stations.filter((s) => !s.solved);
   if (left.length) walkTo(left[0]);
-  else { auto = { x: inti.position.x + 3, z: inti.position.z - 6, face: Math.atan2(3, -6), station: null, inti: true }; }
+  else goInti();
   syncChrome();
 });
+function goInti() { auto = { x: inti.position.x + 3, z: inti.position.z - 6, face: Math.atan2(3, -6), station: null, inti: true }; sfx.click(); }
 
 function talkToInti() {
   const left = stations.filter((s) => !s.solved).length;
@@ -1099,8 +1129,9 @@ function renderReveal(st, fresh) {
     </div>
     ${st.guess ? `<div class="verdict ${ok ? "ok" : "ko"}">${icon(ok ? "check" : "search", ok ? COLORS.ok : COLORS.ko, 40)}
        <div><b>${ok ? t("v_ok") : t("v_ko")}</b>${allRight ? ` <span style="color:var(--gold);font-weight:700">${t("v_all")}</span>` : ""}</div></div>` : ""}
+    <div class="srcline">${t("test_line", { p: v.p < 0.001 ? "< 0.001" : fmt(v.p, 3), s: `${signed(v.per_decade, Math.abs(v.per_decade) < 10 ? 2 : 0)} ${unitT(v.unit)}` })}</div>
     ${personaAnswer(v.id)}
-    <div class="panel-actions"><a class="btn ghost sm" href="datos.html#v=${v.id}" target="_blank" rel="noopener">${glyph("chart", 20)} ${t("explore_data")}</a><button class="btn" id="pGo">${stations.every((s) => s.solved) ? t("close_case") : t("keep")} ${glyph("go", 20)}</button></div>`;
+    <div class="panel-actions"><a class="btn ghost sm" href="datos.html#v=${v.id}" target="_blank" rel="noopener">${glyph("chart", 20)} ${t("explore_data")}</a>${v.url ? `<a class="btn ghost sm" href="${v.url}" target="_blank" rel="noopener">${glyph("science", 20)} ${t("src_btn")}</a>` : ""}<button class="btn" id="pGo">${stations.every((s) => s.solved) ? t("close_case") : t("keep")} ${glyph("go", 20)}</button></div>`;
   $("pClose").onclick = closePanel; $("pGo").onclick = closePanel;
   if (fresh) revealEffects(st, ok, allRight);
 }
@@ -1109,7 +1140,7 @@ function revealEffects(st, ok, allRight) {
   sfx.reveal();
   setTimeout(() => (ok ? sfx.win() : sfx.miss()), 900);
   if (ok) setTimeout(() => addScore(100), 950);
-  $("tracker").querySelector(`[data-i="${st.i}"]`).classList.add("done");
+  $("tracker").querySelector(`[data-i="${st.i}"]`).classList.add("done"); syncChrome();
   tags[st.i].el.classList.add("done");
   tags[st.i].el.querySelector(".s").textContent = t("tag_done", { n: st.i + 1 });
   st.ring.material.color.set("#4ade80"); st.beam.material.color.set("#4ade80");
@@ -1374,7 +1405,7 @@ function renderFinale(animate) {
     <p>${t("f_p")}</p>
     <div class="chain">${VARS.map((v, k) => `<div class="n" style="animation-delay:${0.2 + k * 0.12}s">${icon(v.id, COLORS[v.id], 44)}
       <div class="v ${v.direction}">${short(v)}</div><div class="l">${vt(v, "name")}</div></div>`).join("")}</div>
-    <div class="scorebox">${icon("trophy", COLORS.star, 52)}<div><div class="rank">${rank}</div><div class="pts">${t("f_points", { s: score, m: MAX })}</div></div></div>
+    ${SKIPPED ? `<p class="skipnote">${t("skip_note")}</p>` : `<div class="scorebox">${icon("trophy", COLORS.star, 52)}<div><div class="rank">${rank}</div><div class="pts">${t("f_points", { s: score, m: MAX })}</div></div></div>`}
     ${temp ? `<div class="timebox">
       <div class="row">${icon("time", COLORS.snow, 40)}<div><div class="kicker" style="font-size:.74rem;letter-spacing:.12em;color:var(--muted);text-transform:uppercase">${t("f_time")}</div>
       <div class="yr" id="tmYear">${temp.start}</div></div></div>
@@ -1421,11 +1452,14 @@ function renderFinale(animate) {
       document.querySelectorAll(".seasons button").forEach((b) => b.addEventListener("click", () => { season = b.dataset.s; seaUpd(); }));
       seaUpd();
     }
-    tm.addEventListener("input", upd); upd();
+    let tmRaf = 0;   // repintar el terreno (126 000 vértices) como máximo una vez por fotograma
+    const updSoon = () => { if (!tmRaf) tmRaf = requestAnimationFrame(() => { tmRaf = 0; upd(); }); };
+    tm.addEventListener("input", updSoon); upd();
     if (animate) {
       let yr = temp.start;   // pequeña animación automática al entrar
       finalePlay = setInterval(() => { yr += 1; if (yr > temp.end) return clearInterval(finalePlay); tm.value = yr; upd(); }, 70);
-      tm.addEventListener("pointerdown", () => clearInterval(finalePlay), { once: true });
+      const stopPlay = () => clearInterval(finalePlay);   // el jugador toma el control con ratón, dedo o teclado
+      ["pointerdown", "keydown", "focus"].forEach((ev) => tm.addEventListener(ev, stopPlay, { once: true }));
     }
   }
 }
@@ -1583,6 +1617,83 @@ $("sndBtn").onclick = () => {
 };
 document.addEventListener("pointerdown", (e) => { if (!audPanel.classList.contains("hidden") && !audPanel.contains(e.target) && !$("sndBtn").contains(e.target)) audPanel.classList.add("hidden"); });
 
+
+// =====================================================================
+// Ayudas: tutorial, guía hacia la siguiente pista, joystick, saltar al resultado, glosario
+// =====================================================================
+const TOUCH = matchMedia("(pointer: coarse)").matches;
+const joy = { on: false, f: 0, s: 0, run: false };
+{
+  const pad = $("joy"), knob = $("joyKnob"); let id = null;
+  const move = (e) => {
+    const r = pad.getBoundingClientRect(), R = r.width / 2;
+    let dx = e.clientX - (r.left + R), dy = e.clientY - (r.top + R); const d = Math.hypot(dx, dy), m = Math.min(d, R * 0.62);
+    if (d > 0) { dx = (dx / d) * m; dy = (dy / d) * m; }
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+    joy.s = dx / (R * 0.62); joy.f = -dy / (R * 0.62); joy.run = d > R * 0.9; auto = null;
+  };
+  pad.addEventListener("pointerdown", (e) => { id = e.pointerId; try { pad.setPointerCapture(id); } catch {} joy.on = true; move(e); e.preventDefault(); });
+  pad.addEventListener("pointermove", (e) => { if (e.pointerId === id) move(e); });
+  const end = (e) => { if (e.pointerId !== id) return; id = null; joy.on = false; joy.f = joy.s = 0; knob.style.transform = ""; };
+  pad.addEventListener("pointerup", end); pad.addEventListener("pointercancel", end);
+}
+
+// Flecha que apunta a la siguiente pista (o a Inti) y hace latir su columna de luz
+function guideTarget() {
+  const left = stations.filter((q) => !q.solved);
+  if (left.length) return { x: left[0].pos.x, z: left[0].pos.z, label: t("guide", { n: left[0].i + 1, m: 0 }), st: left[0] };
+  return closePanel.done ? null : { x: inti.position.x, z: inti.position.z, inti: true };
+}
+function updateGuide(time) {
+  const g = $("guide"), tg = mode === "explore" ? guideTarget() : null;
+  stations.forEach((q) => { if (!q.solved) q.beam.material.opacity = tg && tg.st === q ? 0.2 + 0.14 * Math.sin(time * 4) : 0.16; });
+  const dx = tg ? tg.x - player.x : 0, dz = tg ? tg.z - player.z : 0, d = Math.hypot(dx, dz);
+  const show = !!tg && d > 14;
+  if (g.classList.contains("hidden") === show) g.classList.toggle("hidden", !show);
+  if (!show) return;
+  const rel = angDiff(Math.atan2(-dx, -dz), player.yaw);
+  $("guideArrow").style.transform = `rotate(${-rel}rad)`;
+  const txt = tg.inti ? t("guide_inti", { m: Math.round(d) }) : t("guide", { n: tg.st.i + 1, m: Math.round(d) });
+  if ($("guideText").textContent !== txt) $("guideText").textContent = txt;
+}
+
+// Tutorial de 3 pasos (se muestra una vez; el botón ? lo vuelve a abrir)
+let tutPrev = null, tutStep = 0;
+function openTutorial(i = 0) {
+  tutStep = i;
+  if (tutPrev === null) { tutPrev = mode; mode = "tut"; syncChrome(); }
+  const n = 3, body = t(TOUCH ? "tut_body_touch" : "tut_body_key");
+  const cert = i === 2 ? `<div class="tcert">${[1, 2, 3, 4, 5].map((k) => `<span><b>${k}</b>${t("cert_labels")[k]}</span>`).join("")}</div>` : "";
+  $("tut").innerHTML = `<div class="tcard glass">
+    <div class="tstep">${t("tut_step", { i: i + 1, n })}</div>
+    <div class="tdots">${[0, 1, 2].map((k) => `<i class="${k <= i ? "on" : ""}"></i>`).join("")}</div>
+    <h2 class="display" id="tutTitle">${t("tut_title")[i]}</h2>
+    <p>${body[i]}</p>${cert}
+    <div class="tact"><button type="button" class="btn ghost sm" id="tutSkip">${t("tut_skip")}</button>
+      <button type="button" class="btn" id="tutNext">${i < n - 1 ? t("tut_next") : t("tut_go")} ${glyph("go", 20)}</button></div></div>`;
+  $("tut").classList.remove("hidden");
+  $("tutNext").onclick = () => (i < n - 1 ? openTutorial(i + 1) : closeTutorial());
+  $("tutSkip").onclick = closeTutorial;
+  $("tutNext").focus();
+}
+function closeTutorial() {
+  $("tut").classList.add("hidden");
+  try { localStorage.setItem("dca-tut", "1"); } catch {}
+  if (tutPrev !== null) { mode = tutPrev === "tut" ? "explore" : tutPrev; tutPrev = null; syncChrome(); }
+  sfx.click();
+}
+function maybeTutorial() {
+  let seen = false; try { seen = localStorage.getItem("dca-tut") === "1"; } catch {}
+  if (seen) showHint(); else openTutorial(0);
+}
+$("helpBtn").onclick = () => openTutorial(0);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("tut").classList.contains("hidden")) closeTutorial(); });
+
+let SKIPPED = false;   // (el botón "Ver solo los resultados" se quitó; el docente usa el explorador de datos)
+
+autoGloss(["#panel", "#science", "#lab", "#finale", "#tut"]);
+onLang(() => { if (!$("tut").classList.contains("hidden")) openTutorial(tutStep); if (mode !== "title") syncChrome(); });
+
 // =====================================================================
 // Flujo principal
 // =====================================================================
@@ -1595,7 +1706,7 @@ $("startBtn").addEventListener("click", () => {
   const look = inti.position.clone().add(new THREE.Vector3(0, 1.55, 0));
   player.pitch = Math.atan2(look.y - eye.y, Math.hypot(look.x - eye.x, look.z - eye.z));
   flyTo(eye, look, 3.0, () => {
-    say(t("intro", { n: stations.length }), () => { showHint(); syncChrome(); });
+    say(t("intro", { n: stations.length }), () => { syncChrome(); maybeTutorial(); });
   });
 });
 
@@ -1656,6 +1767,7 @@ function frame() {
   updateDialog(dt);
   updatePrompt();
   updateTags();
+  updateGuide(t);
   if (mode === "explore" && $("next").classList.contains("hidden") !== (auto !== null)) syncChrome();
 
   animFigures(t);
@@ -1682,5 +1794,6 @@ window.__game = {
   get mode() { return mode; }, stations, player, inti, INTI, camera,
   figs: () => FIGS.length, walkTo: (i) => walkTo(stations[i]), open: (i) => openClue(stations[i]),
   skipDialog: () => { while (dlg) { dlg.shown = 1e9; advanceDialog(); } },
+  endCine: () => { if (cine) cine.t = cine.dur; },
   finale, openMyths, MYTHS, NINO,
 };

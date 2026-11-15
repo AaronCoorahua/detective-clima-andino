@@ -78,6 +78,7 @@ This project by team **Fuerza Espacial** answers the NASA Space Apps Challenge 2
 | **11. Your zone** | Upload your own NASA Giovanni CSVs (temperature, IMERG rainfall, GLDAS groundwater or runoff) in the Lab and the game rebuilds itself around them: the same Mann-Kendall test with Hamed-Rao correction and Sen's slope, run in the browser (`zona.js`, checked to match the Python results exactly), one station per variable you provide, and the Lab's GIBS imagery centred on your bounding box. Nothing is uploaded to a server. A one-click example uses real Giovanni series for the Rímac basin (Lima), included in `web/ejemplos/rimac/`. Local characters, Quechua names and the El Nino and snow stations are omitted for other regions, and a button returns to the Santa basin. The 3D relief stays the illustrative Andean valley, but it adapts to the zone's climate compared with the Santa: the snow line moves with mean temperature (about 154 m per °C), the ground turns drier with less rain, the river narrows or widens with groundwater or runoff, and a sign shows the zone name. |
 | **12. Natural, adjustable sound** | The ambience was redesigned as soft wind, a distant stream and occasional birds, all synthesized with WebAudio (no files). A panel next to the sound button has sliders for master, ambience and effects volume; settings are remembered. |
 | **13. Local characters in 3D** | Each station has a low-poly figure (hat, shawl or skirt) standing near it, looking at where you stand and waving when you approach. They are hidden when you play with your own zone data. |
+| **14. Easy for first-time players and judges** | A 3-step tutorial (moving, investigating, what certainty 1 to 5 means), a "Clue 2 of 6" progress counter, an arrow with the distance to the next clue whose column of light pulses, click or tap on a station to walk there, an on-screen joystick on phones and tablets. Technical words (Mann-Kendall, p-value, Sen's slope, anomaly, certainty) show a one-line explanation on hover, focus or tap, and every result links to its NASA source and shows its p-value and Sen slope. |
 
 <details>
 <summary><b>The game, step by step</b></summary>
@@ -266,6 +267,7 @@ flowchart TD
 │   ├── zona.js                 browser port of the Giovanni analysis (Your zone)
 │   ├── custom.js               loads a saved zone before the game
 │   ├── lab.js                  lab: window traps, NASA GIBS imagery, sonification
+│   ├── glosario.js             pop-up glossary of technical terms
 │   ├── card.js                 share-card image (PNG) at the end of the game
 │   ├── personas.js             local characters and Quechua station names
 │   ├── datos.html, datos.js    explorer: zoom, search, table, CSV
@@ -297,11 +299,23 @@ flowchart TD
 
 | Dataset | Product | Resolution | Access | DOI |
 |---|---|---|---|---|
-| Air temperature at 2 m | MERRA-2 `M2TMNXSLV` v5.12.4 | ~50 km, monthly | GES DISC, Giovanni | [10.5067/AP1B0BA5PD2K](https://doi.org/10.5067/AP1B0BA5PD2K) |
+| Air temperature at 2 m | MERRA-2 `M2TMNXSLV` v5.12.4 | 0.5° x 0.625° (~50 km), monthly | GES DISC, Giovanni | [10.5067/AP1B0BA5PD2K](https://doi.org/10.5067/AP1B0BA5PD2K) |
 | Precipitation | GPM IMERG Final `GPM_3IMERGM` v07 | 0.1°, monthly | GES DISC, Giovanni | [10.5067/GPM/IMERG/3B-MONTH/07](https://doi.org/10.5067/GPM/IMERG/3B-MONTH/07) |
 | Subsurface and surface runoff | GLDAS Noah `GLDAS_NOAH025_M` v2.1 | 0.25°, monthly | GES DISC, Giovanni | [10.5067/SXAVCZFAQLNO](https://doi.org/10.5067/SXAVCZFAQLNO) |
 | Snow cover | MODIS Terra `MOD10A2` v6.1 | 500 m, 8-day | NSIDC DAAC, AppEEARS | [10.5067/MODIS/MOD10A2.061](https://doi.org/10.5067/MODIS/MOD10A2.061) |
 | Land surface temperature | MODIS Terra `MOD11A2` v6.1 | 1 km, 8-day | LP DAAC, AppEEARS | [10.5067/MODIS/MOD11A2.061](https://doi.org/10.5067/MODIS/MOD11A2.061) |
+| Groundwater, comparison only (discarded) | GLDAS Noah `GLDAS_NOAH025_M` v2.0 | 0.25°, monthly | GES DISC, Giovanni | [10.5067/9SQ1B3ZXP2C5](https://doi.org/10.5067/9SQ1B3ZXP2C5) |
+| Satellite images in the Lab | GIBS layers `MODIS_Terra_CorrectedReflectance_TrueColor` and `MODIS_Terra_NDSI_Snow_Cover` | 250 m to 500 m, daily | [NASA GIBS](https://www.earthdata.nasa.gov/gibs) (WMS) | images only, not used in the statistics |
+
+
+### How to cite the datasets
+
+- Global Modeling and Assimilation Office (GMAO) (2015). *MERRA-2 tavgM_2d_slv_Nx: 2d, Monthly mean, Time-Averaged, Single-Level, Assimilation, Single-Level Diagnostics V5.12.4.* NASA GES DISC. https://doi.org/10.5067/AP1B0BA5PD2K
+- Huffman, G. J., Stocker, E. F., Bolvin, D. T., Nelkin, E. J. and Tan, J. (2023). *GPM IMERG Final Precipitation L3 1 month 0.1 degree x 0.1 degree V07.* NASA GES DISC. https://doi.org/10.5067/GPM/IMERG/3B-MONTH/07
+- Beaudoing, H. and Rodell, M. (2020). *GLDAS Noah Land Surface Model L4 monthly 0.25 x 0.25 degree, Version 2.1.* NASA GES DISC. https://doi.org/10.5067/SXAVCZFAQLNO
+- Beaudoing, H. and Rodell, M. (2019). *GLDAS Noah Land Surface Model L4 monthly 0.25 x 0.25 degree, Version 2.0.* NASA GES DISC. https://doi.org/10.5067/9SQ1B3ZXP2C5 (used only for the discarded 2.0 vs 2.1 comparison)
+- Hall, D. K. and Riggs, G. A. (2021). *MODIS/Terra Snow Cover 8-Day L3 Global 500m SIN Grid, Version 61.* NASA NSIDC DAAC. https://doi.org/10.5067/MODIS/MOD10A2.061
+- Wan, Z., Hook, S. and Hulley, G. (2021). *MODIS/Terra Land Surface Temperature/Emissivity 8-Day L3 Global 1km SIN Grid V061.* NASA LP DAAC. https://doi.org/10.5067/MODIS/MOD11A2.061
 
 **Tools and software:** Python, pandas, SciPy, pyMannKendall, Matplotlib, Three.js, vanilla JavaScript (ES modules), NASA Giovanni, NASA AppEEARS.
 
@@ -318,7 +332,8 @@ flowchart TD
 - [ ] Request 15 to 20 MODIS points at the glacier edge and add the Aqua satellite (`MYD10A2`) to confirm the snow trend.
 - [ ] Validate temperature and rain with independent sources (ERA5, CHIRPS) in the KNMI Climate Explorer.
 - [ ] Compare with measured Santa River discharge (ANA stations) and INAIGEM glacier inventories.
-- [ ] Let users draw their own area and download data straight from the NASA APIs.
+- [x] Let players load their own area (Your zone, from Giovanni CSVs).
+- [ ] Download the data straight from the NASA APIs inside the game, without going through Giovanni.
 
 ## Team
 
@@ -330,13 +345,17 @@ flowchart TD
 
 ## References
 
-- Hamed, K. H. and Rao, A. R. (1998). A modified Mann-Kendall trend test for autocorrelated data. *Journal of Hydrology*, 204.
-- Sen, P. K. (1968). Estimates of the regression coefficient based on Kendall's tau. *Journal of the American Statistical Association*, 63.
-- Weatherhead, E. C. et al. (1998). Factors affecting the detection of trends. *Journal of Geophysical Research*, 103.
+- Hamed, K. H. and Rao, A. R. (1998). A modified Mann-Kendall trend test for autocorrelated data. *Journal of Hydrology*, 204(1-4), 182-196. https://doi.org/10.1016/S0022-1694(97)00125-X
+- Hussain, M. M. and Mahmud, I. (2019). pyMannKendall: a python package for non parametric Mann Kendall family of trend tests. *Journal of Open Source Software*, 4(39), 1556. https://doi.org/10.21105/joss.01556
+- Kendall, M. G. (1975). *Rank Correlation Methods*. Griffin, London.
+- Mann, H. B. (1945). Nonparametric tests against trend. *Econometrica*, 13(3), 245-259. https://doi.org/10.2307/1907187
+- Sen, P. K. (1968). Estimates of the regression coefficient based on Kendall's tau. *Journal of the American Statistical Association*, 63(324), 1379-1389. https://doi.org/10.1080/01621459.1968.10480934
+- Weatherhead, E. C. et al. (1998). Factors affecting the detection of trends: statistical considerations and applications to environmental data. *Journal of Geophysical Research: Atmospheres*, 103(D14), 17149-17161. https://doi.org/10.1029/98JD00995
 
 ## Acknowledgments
 
 - Data from NASA GES DISC, NASA LP DAAC and NASA NSIDC DAAC, via Giovanni and AppEEARS.
+- We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS).
 - Libraries: [Three.js](https://threejs.org/), [pyMannKendall](https://github.com/mmhs013/pyMannKendall), SciPy, pandas, Matplotlib.
 - Created for the NASA Space Apps Challenge 2026. NASA does not endorse this project. Space Apps is an international hackathon organized by NASA; the project uses NASA open data under its public data policy.
 

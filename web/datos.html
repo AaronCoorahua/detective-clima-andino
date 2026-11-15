@@ -118,6 +118,9 @@ tr.hit td{background:rgba(250,178,25,.10);}
   .seg button{padding:7px 9px;font-size:.82rem;} .seg button .lbl{display:none;}
   .stat .v{font-size:1.35rem;} th,td{padding:8px 10px;}
 }
+.gl{border-bottom:1.5px dotted rgba(125,211,252,.9);cursor:help;}
+#glTip{position:fixed;z-index:60;padding:10px 12px;border-radius:12px;background:#0b1426;border:1px solid #2a3b5c;color:#e6efff;font-size:.86rem;line-height:1.45;box-shadow:0 10px 30px rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .12s;}
+#glTip.on{opacity:1;}
 </style>
 </head>
 <body data-title-key="d_title">
@@ -177,5 +180,6 @@ tr.hit td{background:rgba(250,178,25,.10);}
 <script src="data.js"></script>
 <script src="custom.js"></script>
 <script type="module" src="datos.js"></script>
+<script type="module">import { autoGloss } from "./glosario.js"; autoGloss(["body > :not(script)"]);</script>
 </body>
 </html>
