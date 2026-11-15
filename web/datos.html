@@ -120,30 +120,30 @@ tr.hit td{background:rgba(250,178,25,.10);}
 }
 </style>
 </head>
-<body>
+<body data-title-key="d_title">
 <div class="wrap">
   <header class="top">
-    <div class="brand"><span id="logo"></span><div><h1 class="display">Explorador de datos</h1>
-      <p>Las mismas series de la NASA que usa el juego, para revisarlas a fondo.</p></div></div>
-    <a class="back" href="index.html" id="back"></a>
+    <div class="brand"><span id="logo"></span><div><h1 class="display" data-i18n="d_h1">Explorador de datos</h1>
+      <p data-i18n="d_sub">Las mismas series de la NASA que usa el juego, para revisarlas a fondo.</p></div></div>
+    <div style="display:flex;gap:10px;align-items:center"><button class="btn js-lang" id="langBtn" type="button">EN</button><a class="back" href="index.html" id="back"></a></div>
   </header>
 
-  <p class="sec" style="margin:0 0 8px">Resumen del periodo completo</p>
+  <p class="sec" style="margin:0 0 8px" data-i18n="d_summary">Resumen del periodo completo</p>
   <section class="stats" id="stats"></section>
 
-  <nav class="filters" aria-label="Filtros">
-    <div class="seg" id="varSeg" role="group" aria-label="Variable"></div>
-    <div class="seg" id="viewSeg" role="group" aria-label="Vista">
-      <button data-v="month" aria-pressed="true">Mensual</button><button data-v="year" aria-pressed="false">Anual</button>
+  <nav class="filters" aria-label="Filtros" data-i18n-aria="d_filters">
+    <div class="seg" id="varSeg" role="group" aria-label="Variable" data-i18n-aria="d_variable"></div>
+    <div class="seg" id="viewSeg" role="group" aria-label="Vista" data-i18n-aria="d_view">
+      <button data-v="month" aria-pressed="true" data-i18n="d_monthly">Mensual</button><button data-v="year" aria-pressed="false" data-i18n="d_annual">Anual</button>
     </div>
-    <div class="seg" id="seasonSeg" role="group" aria-label="Estaciones">
-      <button data-v="raw" aria-pressed="true">Con estaciones</button><button data-v="anom" aria-pressed="false">Sin estaciones</button>
+    <div class="seg" id="seasonSeg" role="group" aria-label="Estaciones" data-i18n-aria="d_seasons">
+      <button data-v="raw" aria-pressed="true" data-i18n="d_raw">Con estaciones</button><button data-v="anom" aria-pressed="false" data-i18n="d_anom">Sin estaciones</button>
     </div>
-    <div class="seg" id="rangeSeg" role="group" aria-label="Periodo">
-      <button data-v="all" aria-pressed="true">Todo</button><button data-v="20">20 años</button><button data-v="10">10 años</button>
+    <div class="seg" id="rangeSeg" role="group" aria-label="Periodo" data-i18n-aria="d_period">
+      <button data-v="all" aria-pressed="true" data-i18n="d_all">Todo</button><button data-v="20" data-i18n="d_20">20 años</button><button data-v="10" data-i18n="d_10">10 años</button>
     </div>
     <label class="search"><span id="searchIco"></span>
-      <input id="q" type="search" placeholder="Buscar: 2017, marzo, mar 2016…" aria-label="Buscar año o mes"></label>
+      <input id="q" type="search" placeholder="Buscar: 2017, marzo, mar 2016…" aria-label="Buscar año o mes" data-i18n-ph="d_search_ph" data-i18n-aria="d_search_aria"></label>
   </nav>
 
   <section class="card">
@@ -151,25 +151,25 @@ tr.hit td{background:rgba(250,178,25,.10);}
       <h2 class="display" id="chartTitle"></h2>
       <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
         <div class="legend" id="legend"></div>
-        <button class="reset" id="reset" hidden>Quitar zoom</button>
+        <button class="reset" id="reset" hidden data-i18n="d_reset">Quitar zoom</button>
       </div>
     </div>
-    <div class="plot" id="focus" tabindex="0" aria-label="Gráfico principal. Usa las flechas para recorrer los meses."><div class="tip" id="tip"></div></div>
-    <div class="ctx-label"><span>Vista general · arrastra para hacer zoom</span><span id="rangeLabel"></span></div>
+    <div class="plot" id="focus" tabindex="0" aria-label="Gráfico principal. Usa las flechas para recorrer los meses." data-i18n-aria="d_plot_aria"><div class="tip" id="tip"></div></div>
+    <div class="ctx-label"><span data-i18n="d_ctx">Vista general · arrastra para hacer zoom</span><span id="rangeLabel"></span></div>
     <div class="plot" id="context"></div>
     <div class="results" id="results"></div>
   </section>
 
-  <h3 class="sec display">¿Las pistas cuentan la misma historia?</h3>
-  <p class="sec">Cada variable en su propio gráfico, alineadas en el tiempo. La línea muestra cuánto se aleja cada año de lo normal (promedio de 12 meses, sin estaciones).</p>
+  <h3 class="sec display" data-i18n="d_h_multi">¿Las pistas cuentan la misma historia?</h3>
+  <p class="sec" data-i18n="d_p_multi">Cada variable en su propio gráfico, alineadas en el tiempo. La línea muestra cuánto se aleja cada año de lo normal (promedio de 12 meses, sin estaciones).</p>
   <section class="multi" id="multi"></section>
 
-  <h3 class="sec display">Todos los datos</h3>
+  <h3 class="sec display" data-i18n="d_h_all">Todos los datos</h3>
   <section class="card tablecard">
     <div class="tabletools"><span class="n" id="tableN"></span>
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" id="giovanni" target="_blank" rel="noopener">Reproducir en NASA Giovanni</a><button class="btn" id="csv">Descargar CSV</button></div></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" id="giovanni" target="_blank" rel="noopener">Reproducir en NASA Giovanni</a><button class="btn" id="csv" data-i18n="d_csv">Descargar CSV</button></div></div>
     <div class="scroll"><table><thead><tr id="thead"></tr></thead><tbody id="tbody"></tbody></table></div>
-    <button class="btn more" id="more" hidden>Mostrar más filas</button>
+    <button class="btn more" id="more" hidden data-i18n="d_more">Mostrar más filas</button>
   </section>
 
   <p class="foot" id="foot"></p>

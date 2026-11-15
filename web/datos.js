@@ -1,10 +1,13 @@
 import { icon, glyph, COLORS } from "./icons.js";
+import { t, vt, unitT, locale, getLang, onLang, applyStatic, toggleLang } from "./i18n.js";
+const tr = t;   // alias: varias funciones de este archivo usan `t` como parámetro (tiempo)
 
 const VARS = (window.CASE || { vars: [] }).vars;
 const $ = (id) => document.getElementById(id);
-const MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
-const MES_L = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
-const fmt = (x, d = 1) => x.toLocaleString("es-PE", { minimumFractionDigits: d, maximumFractionDigits: d });
+let MES = t("months_s"), MES_L = t("months_l");
+const MES_ALL_S = [["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"], ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]];
+const MES_ALL_L = [["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"], ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"]];
+const fmt = (x, d = 1) => x.toLocaleString(locale(), { minimumFractionDigits: d, maximumFractionDigits: d });
 const signed = (x, d = 1) => (x > 0 ? "+" : x < 0 ? "−" : "") + fmt(Math.abs(x), d);
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
@@ -24,7 +27,7 @@ function prep(v) {
   const ry = roll(monthly, (p) => p.y), ra = roll(monthly, (p) => p.a);
   monthly.forEach((p, i) => { p.ry = ry[i]; p.ra = ra[i]; });
   const annual = v.annual.map(([yr, y]) => ({ t: yr + 0.5, yr, y, key: String(yr) }));
-  const perYear = v.unit_year !== "°C";
+  const perYear = v.per_year ?? v.unit_year !== "°C";
   const level = monthly.reduce((s, p) => s + p.y, 0) / monthly.length;
   const hi = monthly.reduce((a, b) => (b.y > a.y ? b : a)), lo = monthly.reduce((a, b) => (b.y < a.y ? b : a));
   return { v, dec, monthly, annual, perYear, level, hi, lo };
@@ -61,7 +64,8 @@ function current() {
   const pts = D.monthly.map((p) => ({ ...p, val: anom ? p.a : p.y, smooth: anom ? p.ra : p.ry }));
   const off = anom ? D.level : 0;
   return { D, pts, unit: anom ? `diferencia, ${v.unit_month}` : v.unit_month, kind: anom ? "anom" : "month",
-    trend: [v.before * k - off, v.now * k - off], dec: D.dec };
+    trend: v.trend_month ? [v.trend_month[0] - (anom ? off : 0), v.trend_month[1] - (anom ? off : 0)]
+      : [v.before * k - off, v.now * k - off], dec: D.dec };
 }
 const fullDomain = (c) => [c.pts[0].t - (c.kind === "year" ? 0.5 : 1 / 24), c.pts[c.pts.length - 1].t + (c.kind === "year" ? 0.5 : 1 / 24)];
 const label = (p, kind) => (kind === "year" ? String(p.yr) : `${MES_L[p.m - 1]} ${p.yr}`);
@@ -75,7 +79,7 @@ function parseQuery(q) {
   const ym = q.match(/\b((?:19|20)\d{2})-(\d{1,2})\b/);
   if (ym) { year = +ym[1]; month = +ym[2]; }
   const y = q.match(/\b(19|20)\d{2}\b/); if (!year && y) year = +y[0];
-  if (!month) MES_L.forEach((name, i) => { if (q.includes(norm(name)) || new RegExp(`\\b${MES[i]}\\b`).test(q)) month = month || i + 1; });
+  if (!month) for (let i = 0; i < 12; i++) for (let L = 0; L < 2; L++) if (q.includes(MES_ALL_L[L][i]) || new RegExp(`\\b${MES_ALL_S[L][i]}\\b`).test(q)) month = month || i + 1;
   if (!year && !month) return { bad: true };
   return { year, month, test: (p) => (!year || p.yr === year) && (!month || !p.m || p.m === month) };
 }
@@ -113,7 +117,7 @@ function drawFocus() {
   const path = (arr, f) => { let d = "", pen = false; for (const p of arr) { const y = f(p); if (y == null) { pen = false; continue; } d += `${pen ? "L" : "M"}${X(p.t).toFixed(1)} ${Y(y).toFixed(1)}`; pen = true; } return d; };
   const q = parseQuery(S.q), hits = q && !q.bad ? vis.filter(q.test) : [];
 
-  let s = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Serie de ${DATA[S.id].v.name}">
+  let s = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${t("d_series_of", { name: vt(DATA[S.id].v, "name") })}">
     <defs><clipPath id="clipF"><rect x="${m.l}" y="${m.t - 4}" width="${iw}" height="${ih + 8}"/></clipPath></defs>
     <g class="grid">${ticks.map((t) => `<line x1="${m.l}" x2="${m.l + iw}" y1="${Y(t)}" y2="${Y(t)}"/>`).join("")}</g>
     <g class="axis">${ticks.map((t) => `<text x="${m.l - 8}" y="${Y(t) + 4}" text-anchor="end">${fmt(t, Math.abs(t) < 10 && ticks.some((u) => u % 1) ? 1 : 0)}</text>`).join("")}
@@ -146,10 +150,10 @@ function drawFocus() {
   // leyenda (marcas reales del gráfico)
   const key = (stroke, w, dash = "", op = 1) => `<svg width="22" height="10"><line x1="1" x2="21" y1="5" y2="5" stroke="${stroke}" stroke-width="${w}" stroke-dasharray="${dash}" opacity="${op}"/></svg>`;
   $("legend").innerHTML = (c.kind === "year"
-    ? `<span>${key("var(--series)", 2)}Promedio del año</span>`
-    : `<span>${key("var(--series-soft)", 1.5)}Mes a mes</span><span>${key("var(--series)", 2.4)}Promedio de 12 meses</span>`)
-    + `<span>${key("var(--trend)", 2, "5 4")}Tendencia</span>`;
-  $("chartTitle").innerHTML = `${icon(S.id, COLORS[S.id], 30)}<span>${DATA[S.id].v.name} <span class="unit">· ${c.unit}</span></span>`;
+    ? `<span>${key("var(--series)", 2)}${t("d_leg_year")}</span>`
+    : `<span>${key("var(--series-soft)", 1.5)}${t("d_leg_month")}</span><span>${key("var(--series)", 2.4)}${t("d_leg_12")}</span>`)
+    + `<span>${key("var(--trend)", 2, "5 4")}${t("d_leg_trend")}</span>`;
+  $("chartTitle").innerHTML = `${icon(S.id, COLORS[S.id], 30)}<span>${vt(DATA[S.id].v, "name")} <span class="unit">· ${unitT(c.unit)}</span></span>`;
   $("reset").hidden = !S.range;
   $("rangeLabel").textContent = `${Math.floor(r0)} – ${Math.min(Math.floor(r1), DATA[S.id].v.end)}`;
 }
@@ -161,7 +165,7 @@ function showAt(t) {
   const xh = focusEl.querySelector("#xh"); xh.style.display = "";
   focusEl.querySelector("#xhl").setAttribute("x1", x); focusEl.querySelector("#xhl").setAttribute("x2", x);
   const dot = focusEl.querySelector("#xhd"); dot.setAttribute("cx", x); dot.setAttribute("cy", y);
-  const c = F.c, u = c.kind === "anom" ? DATA[S.id].v.unit_month : c.kind === "year" ? DATA[S.id].v.unit_year : DATA[S.id].v.unit_month;
+  const c = F.c, u = unitT(c.kind === "anom" ? DATA[S.id].v.unit_month : c.kind === "year" ? DATA[S.id].v.unit_year : DATA[S.id].v.unit_month);
   tip.replaceChildren();
   const when = document.createElement("div"); when.className = "when"; when.textContent = label(p, c.kind); tip.appendChild(when);
   const row = (val, txt, stroke) => {
@@ -171,8 +175,8 @@ function showAt(t) {
     r.append(b, sp); tip.appendChild(r);
   };
   if (c.kind === "year") row(`${fmt(p.val, c.dec)}`, u, "var(--series)");
-  else if (c.kind === "anom") { row(`${signed(p.val, c.dec)}`, `vs. un ${MES_L[p.m - 1]} normal`, "var(--series)"); row(`${fmt(p.y, c.dec)}`, `${u} medidos`); }
-  else { row(`${fmt(p.val, c.dec)}`, u, "var(--series)"); row(`${signed(p.a, c.dec)}`, `vs. un ${MES_L[p.m - 1]} normal`); }
+  else if (c.kind === "anom") { row(`${signed(p.val, c.dec)}`, tr("d_vs_normal", { m: MES_L[p.m - 1] }), "var(--series)"); row(`${fmt(p.y, c.dec)}`, tr("d_measured", { u })); }
+  else { row(`${fmt(p.val, c.dec)}`, u, "var(--series)"); row(`${signed(p.a, c.dec)}`, tr("d_vs_normal", { m: MES_L[p.m - 1] })); }
   tip.style.opacity = 1;
   const tw = tip.offsetWidth, th = tip.offsetHeight;
   let left = x + 14; if (left + tw > F.W - 4) left = x - tw - 14;
@@ -234,17 +238,17 @@ function drawContext() {
 
 // ------------------------------------------------------------------ resumen (periodo completo)
 function drawStats() {
-  const D = DATA[S.id], v = D.v, dec = D.dec, u = v.unit_year;
-  const change = v.direction === "flat" ? "Sin cambio claro" : v.id === "temp" ? `${signed(v.change, 1)} °C` : `${signed(v.change_pct, 0)} %`;
-  const certL = ["", "muy baja", "baja", "alta", "muy alta", "casi total"][v.certainty];
-  const p = v.p < 0.001 ? "menos de 0.1 %" : `${fmt(v.p * 100, 1)} %`;
-  const hiName = { temp: "Mes más caluroso", rain: "Mes más lluvioso" }[v.id] || "Mes más alto";
-  const loName = { temp: "Mes más frío", rain: "Mes más seco" }[v.id] || "Mes más bajo";
+  const D = DATA[S.id], v = D.v, dec = D.dec, u = unitT(v.unit_year);
+  const change = v.direction === "flat" ? t("d_nochange") : v.id === "temp" ? `${signed(v.change, 1)} °C` : `${signed(v.change_pct, 0)} %`;
+  const certL = t("cert_labels")[v.certainty];
+  const p = v.p < 0.001 ? t("d_lt01") : `${fmt(v.p * 100, 1)} %`;
+  const hiName = t("d_hi")[v.id] || t("d_hi").other;
+  const loName = t("d_lo")[v.id] || t("d_lo").other;
   $("stats").innerHTML = `
-    <div class="card stat"><div class="k">Antes → ahora</div><div class="v">${fmt(v.before, dec)} → ${fmt(v.now, dec)}</div><div class="s">${u} · ${v.start} → ${v.end}</div></div>
-    <div class="card stat"><div class="k">Cambio</div><div class="v">${change}</div><div class="s">por década: ${signed(v.per_decade, v.id === "temp" ? 2 : 1)} ${u}</div></div>
-    <div class="card stat"><div class="k">Certeza</div><div class="v"><span class="dots">${[1, 2, 3, 4, 5].map((k) => `<i class="${k <= v.certainty ? "on" : ""}"></i>`).join("")}</span>${certL}</div><div class="s">Probabilidad de azar: ${p}</div></div>
-    <div class="card stat"><div class="k">Récords</div>
+    <div class="card stat"><div class="k">${t("d_k_before")}</div><div class="v">${fmt(v.before, dec)} → ${fmt(v.now, dec)}</div><div class="s">${u} · ${v.start} → ${v.end}</div></div>
+    <div class="card stat"><div class="k">${t("d_k_change")}</div><div class="v">${change}</div><div class="s">${t("d_per_dec")} ${signed(v.per_decade, v.id === "temp" ? 2 : 1)} ${u}</div></div>
+    <div class="card stat"><div class="k">${t("d_k_cert")}</div><div class="v"><span class="dots">${[1, 2, 3, 4, 5].map((k) => `<i class="${k <= v.certainty ? "on" : ""}"></i>`).join("")}</span>${certL}</div><div class="s">${t("d_chance")} ${p}</div></div>
+    <div class="card stat"><div class="k">${t("d_k_rec")}</div>
       <button class="link" data-t="${D.hi.t}">${hiName}: ${MES[D.hi.m - 1]} ${D.hi.yr} · ${fmt(D.hi.y, dec)}</button><br>
       <button class="link" data-t="${D.lo.t}">${loName}: ${MES[D.lo.m - 1]} ${D.lo.yr} · ${fmt(D.lo.y, dec)}</button></div>`;
   $("stats").querySelectorAll("button.link").forEach((b) => b.addEventListener("click", () => focusMonth(+b.dataset.t)));
@@ -259,16 +263,16 @@ function drawResults() {
   const box = $("results"), q = parseQuery(S.q);
   box.replaceChildren();
   if (!q) return;
-  if (q.bad) { box.textContent = "No entendí la búsqueda. Prueba con un año (2017), un mes (marzo) o ambos (mar 2016)."; return; }
+  if (q.bad) { box.textContent = t("d_badq"); return; }
   const c = current(), hits = c.pts.filter(q.test);
   const n = document.createElement("span");
-  n.textContent = hits.length ? `${hits.length} ${c.kind === "year" ? "año(s)" : "mes(es)"} encontrados:` : "Sin resultados en esta variable.";
+  n.textContent = hits.length ? t("d_found", { n: hits.length, year: c.kind === "year" }) : t("d_none");
   box.appendChild(n);
   hits.slice(0, 10).forEach((p) => {
     const b = document.createElement("button"); b.className = "chip"; b.textContent = label(p, c.kind);
     b.addEventListener("click", () => focusMonth(p.t)); box.appendChild(b);
   });
-  if (hits.length > 10) { const more = document.createElement("span"); more.textContent = `y ${hits.length - 10} más (ver tabla)`; box.appendChild(more); }
+  if (hits.length > 10) { const more = document.createElement("span"); more.textContent = t("d_more_n", { n: hits.length - 10 }); box.appendChild(more); }
 }
 
 // ------------------------------------------------------------------ comparación: pequeños múltiplos
@@ -276,8 +280,8 @@ let MULTI = [];
 function drawMulti() {
   const box = $("multi");
   const g0 = Math.min(...VARS.map((v) => v.start)), g1 = Math.max(...VARS.map((v) => v.end)) + 1;
-  box.innerHTML = VARS.map((v) => `<div class="card mini" data-id="${v.id}" role="button" tabindex="0" aria-label="Ver ${v.name} en el gráfico principal">
-      <h4>${icon(v.id, COLORS[v.id], 26)}<span>${v.name}</span></h4><div class="read" data-read></div><div class="plot" data-plot></div></div>`).join("");
+  box.innerHTML = VARS.map((v) => `<div class="card mini" data-id="${v.id}" role="button" tabindex="0" aria-label="${t("d_aria_view", { name: vt(v, "name") })}">
+      <h4>${icon(v.id, COLORS[v.id], 26)}<span>${vt(v, "name")}</span></h4><div class="read" data-read></div><div class="plot" data-plot></div></div>`).join("");
   MULTI = [...box.querySelectorAll(".mini")].map((el) => {
     const D = DATA[el.dataset.id], plot = el.querySelector("[data-plot]"), W = plot.clientWidth || 400, H = 120;
     const m = { l: 40, r: 10, t: 8, b: 20 }, iw = W - m.l - m.r, ih = H - m.t - m.b;
@@ -294,8 +298,8 @@ function drawMulti() {
       <line data-x y1="${m.t}" y2="${m.t + ih}" stroke="rgba(255,255,255,.45)" style="display:none"/>
       <rect x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="transparent" data-hit/></svg>`;
     const read = el.querySelector("[data-read]");
-    const verdict = { up: "sube", down: "baja", flat: "sin cambio claro" }[D.v.direction];
-    read.textContent = `Tendencia: ${verdict}`;
+    const verdict = t("d_verdict")[D.v.direction];
+    read.textContent = t("d_trend", { v: verdict });
     const item = { el, D, X, pts, read, verdict, g0, g1, iw, m, plot };
     const hit = plot.querySelector("[data-hit]");
     hit.addEventListener("pointermove", (e) => { const r = hit.getBoundingClientRect(); syncMulti(g0 + ((e.clientX - r.left) / r.width) * (g1 - g0)); });
@@ -309,11 +313,11 @@ function drawMulti() {
 function syncMulti(t) {
   for (const it of MULTI) {
     const line = it.plot.querySelector("[data-x]");
-    if (t == null) { line.style.display = "none"; it.read.textContent = `Tendencia: ${it.verdict}`; continue; }
+    if (t == null) { line.style.display = "none"; it.read.textContent = tr("d_trend", { v: it.verdict }); continue; }
     const p = it.pts.length ? it.pts.reduce((a, b) => (Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a)) : null;
-    if (!p || Math.abs(p.t - t) > 0.6) { line.style.display = "none"; it.read.textContent = `${Math.floor(t)}: sin datos`; continue; }
+    if (!p || Math.abs(p.t - t) > 0.6) { line.style.display = "none"; it.read.textContent = `${Math.floor(t)}: ${tr("d_nodata")}`; continue; }
     line.style.display = ""; line.setAttribute("x1", it.X(p.t)); line.setAttribute("x2", it.X(p.t));
-    it.read.textContent = `${MES[p.m - 1]} ${p.yr}: ${signed(p.ra, it.D.dec)} ${it.D.v.unit_month} vs. lo normal`;
+    it.read.textContent = `${MES[p.m - 1]} ${p.yr}: ${signed(p.ra, it.D.dec)} ${unitT(it.D.v.unit_month)} ${tr("d_vs_usual")}`;
   }
 }
 
@@ -328,7 +332,7 @@ function tableRows() {
 }
 function drawTable() {
   const { c, rows } = tableRows(), D = DATA[S.id], v = D.v, year = c.kind === "year";
-  const cols = year ? [["t", "Año"], ["y", `Valor (${v.unit_year})`]] : [["t", "Mes"], ["y", `Valor (${v.unit_month})`], ["a", "vs. mes normal"]];
+  const cols = year ? [["t", t("d_col_year")], ["y", t("d_col_val", { u: unitT(v.unit_year) })]] : [["t", t("d_col_month")], ["y", t("d_col_val", { u: unitT(v.unit_month) })], ["a", t("d_col_vs")]];
   $("thead").innerHTML = cols.map(([k, l], i) => `<th class="${i ? "num" : ""}" aria-sort="${S.sort.key === k ? (S.sort.dir > 0 ? "ascending" : "descending") : "none"}"><button data-k="${k}">${l}${S.sort.key === k ? (S.sort.dir > 0 ? " ▲" : " ▼") : ""}</button></th>`).join("");
   $("thead").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
     S.sort = { key: b.dataset.k, dir: S.sort.key === b.dataset.k ? -S.sort.dir : 1 }; drawTable();
@@ -342,18 +346,19 @@ function drawTable() {
     cells.forEach((txt, i) => { const td = document.createElement("td"); td.textContent = txt; if (i) td.className = "num"; tr.appendChild(td); });
     body.appendChild(tr);
   }
-  $("tableN").textContent = `${rows.length} ${year ? "años" : "meses"}${S.range ? " en el periodo elegido" : ""}${q && !q.bad ? " que coinciden con la búsqueda" : ""}`;
+  $("tableN").textContent = t("d_rows", { n: rows.length, year, range: !!S.range, q: !!(q && !q.bad) });
   $("more").hidden = rows.length <= S.rows;
   $("giovanni").href = v.url || "https://giovanni.gsfc.nasa.gov/giovanni/";
+  $("giovanni").textContent = vt(v, "url_label") || t("d_giovanni");
 }
 $("more").addEventListener("click", () => { S.rows += 120; drawTable(); });
 $("csv").addEventListener("click", () => {
   const { c, rows } = tableRows(), D = DATA[S.id], year = c.kind === "year";
-  const head = year ? `anio,valor_${D.v.unit_year.replace(/\s+/g, "_")}` : `mes,valor_${D.v.unit_month.replace(/\s+/g, "_")},diferencia_con_mes_normal`;
+  const head = year ? `${t("d_csv_year")},${t("d_csv_val")}_${D.v.unit_year.replace(/\s+/g, "_")}` : `${getLang() === "en" ? "month" : "mes"},${t("d_csv_val")}_${D.v.unit_month.replace(/\s+/g, "_")},${t("d_csv_diff")}`;
   const lines = rows.map((p) => (year ? `${p.yr},${p.y}` : `${p.key},${p.y},${p.a}`));
   const blob = new Blob([head + "\n" + lines.join("\n") + "\n"], { type: "text/csv;charset=utf-8" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
-  a.download = `${D.v.id}_${year ? "anual" : "mensual"}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  a.download = `${D.v.id}_${year ? t("d_csv_a") : t("d_csv_m")}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 });
 
 // ------------------------------------------------------------------ controles
@@ -368,7 +373,7 @@ function syncControls() {
   });
   if ($("q").value !== S.q) $("q").value = S.q;
 }
-$("varSeg").innerHTML = VARS.map((v) => `<button data-v="${v.id}" title="${v.name}">${icon(v.id, COLORS[v.id], 22)}<span class="lbl">${v.name}</span></button>`).join("");
+$("varSeg").innerHTML = VARS.map((v) => `<button data-v="${v.id}" title="${vt(v, "name")}">${icon(v.id, COLORS[v.id], 22)}<span class="lbl">${vt(v, "name")}</span></button>`).join("");
 $("varSeg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; S.id = b.dataset.v; S.range = null; S.pin = null; S.rows = 60; render(); writeHash(); });
 $("viewSeg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; S.view = b.dataset.v; S.pin = null; render(); writeHash(); });
 $("seasonSeg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b || b.disabled) return; S.season = b.dataset.v; S.pin = null; render(); writeHash(); });
@@ -382,7 +387,7 @@ let qt = null;
 $("q").addEventListener("input", (e) => { clearTimeout(qt); qt = setTimeout(() => { S.q = e.target.value; S.rows = 60; render(["focus", "results", "table"]); writeHash(); }, 160); });
 $("reset").addEventListener("click", () => { S.range = null; S.pin = null; render(); writeHash(); });
 $("logo").innerHTML = icon("search", COLORS.sky, 46);
-$("back").innerHTML = `${glyph("replay", 18)}<span>Volver al juego</span>`;
+$("back").innerHTML = `${glyph("replay", 18)}<span>${t("d_back")}</span>`;
 $("searchIco").innerHTML = glyph("search", 18, "#8794aa");
 
 function render(parts = ["stats", "focus", "context", "results", "table"]) {
@@ -392,10 +397,19 @@ function render(parts = ["stats", "focus", "context", "results", "table"]) {
   if (parts.includes("context")) drawContext();
   if (parts.includes("results")) drawResults();
   if (parts.includes("table")) drawTable();
-  $("foot").innerHTML = `Fuente: ${DATA[S.id].v.source}, promedio mensual sobre la cuenca alta del río Santa (Áncash, Perú), descargado de NASA GES DISC Giovanni.
-    Tendencia: Mann-Kendall con corrección de Hamed-Rao y pendiente de Sen sobre los meses sin estacionalidad.`;
+  const dv = DATA[S.id].v;
+  $("foot").innerHTML = dv.foot ? `${vt(dv, "foot")}${vt(dv, "note") ? " " + vt(dv, "note") : ""}` : t("d_foot", { source: vt(dv, "source") });
 }
 
+function relang() {
+  MES = t("months_s"); MES_L = t("months_l");
+  applyStatic(); $("back").innerHTML = `${glyph("replay", 18)}<span>${t("d_back")}</span>`;
+  $("varSeg").innerHTML = VARS.map((v) => `<button data-v="${v.id}" title="${vt(v, "name")}">${icon(v.id, COLORS[v.id], 22)}<span class="lbl">${vt(v, "name")}</span></button>`).join("");
+  render(); drawMulti();
+}
+document.querySelectorAll(".js-lang").forEach((b) => b.addEventListener("click", toggleLang));
+onLang(relang);
+applyStatic();
 readHash();
 render();
 drawMulti();

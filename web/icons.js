@@ -27,6 +27,7 @@ const G = {
   science: `<path d="M26 14h12M28 14v12L17 46a4 4 0 0 0 3.6 5.8h22.8A4 4 0 0 0 47 46L36 26V14" fill="none" stroke="#fff" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>
             <path d="M21 40h22" stroke="#fff" stroke-width="3" stroke-linecap="round"/>`,
   chart: `<path d="M14 48h36" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/><path d="M17 40l9-11 8 6 12-15" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`,
+  elnino: `<circle cx="32" cy="23" r="7.5" fill="#fff"/><path d="M12 38c5-5 9-5 13 0s8 5 13 0 9-5 14 0M12 49c5-5 9-5 13 0s8 5 13 0 9-5 14 0" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/>`,
   time: `<circle cx="32" cy="32" r="16" fill="none" stroke="#fff" stroke-width="3.6"/><path d="M32 23v10l7 5" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>`,
 };
 
@@ -40,6 +41,7 @@ export const COLORS = {
   ok: ["#86efac", "#16a34a"],
   ko: ["#fda4af", "#e11d48"],
   neutral: ["#cbd5e1", "#64748b"],
+  elnino: ["#fcd34d", "#f97316"],
   sky: ["#a5f3fc", "#2563eb"],
 };
 

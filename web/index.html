@@ -198,6 +198,19 @@ input[type=range]{width:100%;margin-top:8px;accent-color:#7dd3fc;height:28px;}
   animation:toast 2.2s ease both;pointer-events:none;}
 @keyframes toast{0%{opacity:0;transform:translate(-50%,-12px) scale(.9);}12%,80%{opacity:1;transform:translate(-50%,0) scale(1);}100%{opacity:0;transform:translate(-50%,-10px);}}
 
+/* ---------- idioma, ¿dato o mito? y pista de El Niño ---------- */
+.langbtn{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:.9rem;letter-spacing:.04em;color:var(--ink);display:grid;place-items:center;}
+#langTitle{position:fixed;top:16px;right:16px;z-index:31;width:46px;height:46px;border-radius:15px;}
+.choices.two{grid-template-columns:repeat(2,1fr);}
+.choice.txt span{font-size:1.02rem;text-align:center;line-height:1.25;padding:0 6px;}
+.bars{margin-top:8px;width:100%;height:auto;max-height:200px;display:block;}
+.legrow{display:flex;gap:6px 18px;flex-wrap:wrap;margin:8px 0 4px;font-size:.84rem;color:var(--muted);}
+.legrow i{display:inline-block;width:16px;height:0;border-top:3px dashed;vertical-align:middle;margin-right:6px;}
+.legrow i.sq{width:11px;height:11px;border:0;border-radius:3px;margin-right:6px;}
+.mythq{font-family:'Space Grotesk',sans-serif;font-size:clamp(1.35rem,3.6vw,2rem);line-height:1.25;font-weight:700;margin:24px 0 22px;letter-spacing:-.01em;}
+.mythexp{font-size:1.08rem;line-height:1.55;color:var(--muted);margin-top:14px;}
+@media (max-width:720px){ .choices.two{grid-template-columns:1fr;} .choices{gap:10px;} }
+
 /* ---------- móvil ---------- */
 @media (max-width:720px){
   #brand .name{display:none;}
@@ -240,41 +253,43 @@ input[type=range]{width:100%;margin-top:8px;accent-color:#7dd3fc;height:28px;}
 <div id="tags"></div>
 
 <section id="title">
+  <button class="glass langbtn js-lang" id="langTitle" type="button">EN</button>
   <div class="card glass">
     <div class="logo" id="titleLogo"></div>
-    <h1 class="display">Detective del<br>Clima Andino</h1>
-    <p>Recorre el valle del río Santa y descubre, con datos de la NASA, qué le está pasando a su agua.</p>
+    <h1 class="display" data-i18n="title_h1">Detective del<br>Clima Andino</h1>
+    <p data-i18n="title_p">Recorre el valle del río Santa y descubre, con datos de la NASA, qué le está pasando a su agua.</p>
     <div id="loadBox" class="loadbox"><div class="loadtrack"><div id="loadBar"></div></div><div id="loadTxt">Preparando el valle… 0%</div></div>
-    <button class="btn hidden" id="startBtn" disabled><span>Empezar la investigación</span><span id="startGly"></span></button>
+    <button class="btn hidden" id="startBtn" disabled><span data-i18n="start">Empezar la investigación</span><span id="startGly"></span></button>
     <div class="tiny">NASA Space Apps Challenge 2026 · Be an Earth System Trend Detective</div>
   </div>
 </section>
 
 <header id="hud" class="hidden">
   <div>
-    <div class="glass pill" id="brand"><span id="brandIco"></span><b class="name">Detective del Clima Andino</b></div>
+    <div class="glass pill" id="brand"><span id="brandIco"></span><b class="name" data-i18n="brand">Detective del Clima Andino</b></div>
     <div class="glass pill" id="score"><span id="scoreIco"></span><b id="scoreVal">0</b></div>
     <div class="glass pill" id="tracker"></div>
   </div>
   <div>
-    <a class="glass iconbtn" id="dataBtn" href="datos.html" target="_blank" rel="noopener" title="Explorar los datos" aria-label="Explorar los datos"></a>
-    <button class="glass iconbtn" id="sciBtn" title="Cómo lo sabemos" aria-label="Cómo lo sabemos"></button>
-    <button class="glass iconbtn" id="sndBtn" title="Sonido" aria-label="Sonido"></button>
+    <button class="glass iconbtn langbtn js-lang" id="langBtn" type="button">EN</button>
+    <a class="glass iconbtn" id="dataBtn" href="datos.html" target="_blank" rel="noopener" title="Explorar los datos" aria-label="Explorar los datos" data-i18n-title="data_btn" data-i18n-aria="data_btn"></a>
+    <button class="glass iconbtn" id="sciBtn" title="Cómo lo sabemos" aria-label="Cómo lo sabemos" data-i18n-title="sci_btn" data-i18n-aria="sci_btn"></button>
+    <button class="glass iconbtn" id="sndBtn" title="Sonido" aria-label="Sonido" data-i18n-title="snd_btn" data-i18n-aria="snd_btn"></button>
   </div>
 </header>
 
 <div id="prompt" class="glass hidden"><kbd>E</kbd><span id="promptText">Investigar</span></div>
 <button id="next" class="btn hidden"><span id="nextText">Siguiente pista</span><span id="nextGly"></span></button>
 <div id="hint" class="glass hidden">
-  <span class="k"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> caminar</span>
-  <span class="k"><kbd>arrastra</kbd> mirar</span>
-  <span class="k"><kbd>E</kbd> investigar</span>
+  <span class="k"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <span data-i18n="hint_walk">caminar</span></span>
+  <span class="k"><kbd data-i18n="hint_drag">arrastra</kbd> <span data-i18n="hint_look">mirar</span></span>
+  <span class="k"><kbd>E</kbd> <span data-i18n="hint_act">investigar</span></span>
 </div>
 
 <div id="dialog" class="glass hidden">
   <div id="dlgAvatar"></div>
   <div style="flex:1;min-width:0">
-    <div class="who">Inti · guardián del río</div>
+    <div class="who" data-i18n="inti_who">Inti · guardián del río</div>
     <div class="line" id="dlgLine"></div>
   </div>
   <div class="more" id="dlgMore"></div>

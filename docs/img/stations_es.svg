@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1140 220" width="1140" height="220" role="img" aria-label="PISTAs">
+  <defs><linearGradient id="g0" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb36b"/><stop offset="1" stop-color="#ff4d6d"/></linearGradient><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7dd3fc"/><stop offset="1" stop-color="#3b6cff"/></linearGradient><linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fcd34d"/><stop offset="1" stop-color="#f97316"/></linearGradient><linearGradient id="g3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#bfdbfe"/><stop offset="1" stop-color="#6aa0f0"/></linearGradient><linearGradient id="g4" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5eead4"/><stop offset="1" stop-color="#0e8fb3"/></linearGradient><linearGradient id="g5" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c4b5fd"/><stop offset="1" stop-color="#6d5dfc"/></linearGradient></defs>
+  <rect width="1140" height="220" rx="24" fill="#0b1426"/>
+  <g transform="translate(12,12)">
+    <rect width="176" height="196" rx="20" fill="#0f1a2e" stroke="#2a3b5c"/>
+    <rect width="176" height="6" rx="3" y="0" fill="url(#g0)"/>
+    <rect x="58.0" y="26" width="60" height="60" rx="18" fill="url(#g0)"/>
+    <g transform="translate(88.0,56)"><path d="M-5 -16a5 5 0 0 1 10 0v17a9 9 0 1 1-10 0Z" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><circle cx="0" cy="12" r="4.5" fill="#fff"/><path d="M0 -4v14" stroke="#fff" stroke-width="3" stroke-linecap="round"/></g>
+    <text x="88.0" y="116" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="700" letter-spacing="2" fill="#8fb4e8">PISTA 1</text>
+    <text x="88.0" y="146" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#ffffff">Temperatura</text>
+    <text x="88.0" y="170" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#9db3d3">Estación del Glaciar</text>
+  </g>
+  <g transform="translate(200,12)">
+    <rect width="176" height="196" rx="20" fill="#0f1a2e" stroke="#2a3b5c"/>
+    <rect width="176" height="6" rx="3" y="0" fill="url(#g1)"/>
+    <rect x="58.0" y="26" width="60" height="60" rx="18" fill="url(#g1)"/>
+    <g transform="translate(88.0,56)"><path d="M-12 4a8 8 0 0 1 1-15.8A11 11 0 0 1 11 -9a7 7 0 0 1 1 13Z" fill="#fff"/><path d="M-8 10l-3 7M0 10l-3 7M8 10l-3 7" stroke="#fff" stroke-width="3" stroke-linecap="round"/></g>
+    <text x="88.0" y="116" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="700" letter-spacing="2" fill="#8fb4e8">PISTA 2</text>
+    <text x="88.0" y="146" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#ffffff">Lluvia</text>
+    <text x="88.0" y="170" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#9db3d3">Estación de las Nubes</text>
+  </g>
+  <g transform="translate(388,12)">
+    <rect width="176" height="196" rx="20" fill="#0f1a2e" stroke="#2a3b5c"/>
+    <rect width="176" height="6" rx="3" y="0" fill="url(#g2)"/>
+    <rect x="58.0" y="26" width="60" height="60" rx="18" fill="url(#g2)"/>
+    <g transform="translate(88.0,56)"><circle cx="0" cy="-9" r="7" fill="#fff"/><path d="M-17 4c4-4 8-4 11 0s7 4 11 0 7-4 11 0M-17 14c4-4 8-4 11 0s7 4 11 0 7-4 11 0" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/></g>
+    <text x="88.0" y="116" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="700" letter-spacing="2" fill="#8fb4e8">PISTA 3</text>
+    <text x="88.0" y="146" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#ffffff">El Niño</text>
+    <text x="88.0" y="170" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#9db3d3">Pista falsa</text>
+  </g>
+  <g transform="translate(576,12)">
+    <rect width="176" height="196" rx="20" fill="#0f1a2e" stroke="#2a3b5c"/>
+    <rect width="176" height="6" rx="3" y="0" fill="url(#g3)"/>
+    <rect x="58.0" y="26" width="60" height="60" rx="18" fill="url(#g3)"/>
+    <g transform="translate(88.0,56)"><g stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none"><path d="M0 -17v34M-14.7 -8.5l29.4 17M-14.7 8.5l29.4 -17"/><path d="M-4 -13l4 3 4 -3M-4 13l4 -3 4 3"/></g></g>
+    <text x="88.0" y="116" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="700" letter-spacing="2" fill="#8fb4e8">PISTA 4</text>
+    <text x="88.0" y="146" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#ffffff">Nieve</text>
+    <text x="88.0" y="170" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#9db3d3">Estación de la Nieve</text>
+  </g>
+  <g transform="translate(764,12)">
+    <rect width="176" height="196" rx="20" fill="#0f1a2e" stroke="#2a3b5c"/>
+    <rect width="176" height="6" rx="3" y="0" fill="url(#g4)"/>
+    <rect x="58.0" y="26" width="60" height="60" rx="18" fill="url(#g4)"/>
+    <g transform="translate(88.0,56)"><path d="M0 -17c6 8 10 13 10 18a10 10 0 0 1-20 0C-10 -4 -6 -9 0 -17Z" fill="#fff"/></g>
+    <text x="88.0" y="116" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="700" letter-spacing="2" fill="#8fb4e8">PISTA 5</text>
+    <text x="88.0" y="146" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#ffffff">Agua subterránea</text>
+    <text x="88.0" y="170" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#9db3d3">El Manantial</text>
+  </g>
+  <g transform="translate(952,12)">
+    <rect width="176" height="196" rx="20" fill="#0f1a2e" stroke="#2a3b5c"/>
+    <rect width="176" height="6" rx="3" y="0" fill="url(#g5)"/>
+    <rect x="58.0" y="26" width="60" height="60" rx="18" fill="url(#g5)"/>
+    <g transform="translate(88.0,56)"><path d="M-18 8c0-14 8-20 18-20s18 6 18 20" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/><path d="M-20 8h40M-10 8v8M0 8v8M10 8v8" stroke="#fff" stroke-width="3" stroke-linecap="round"/></g>
+    <text x="88.0" y="116" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="700" letter-spacing="2" fill="#8fb4e8">PISTA 6</text>
+    <text x="88.0" y="146" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#ffffff">Agua de tormentas</text>
+    <text x="88.0" y="170" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#9db3d3">El Puente</text>
+  </g>
+</svg>

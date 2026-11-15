@@ -1,5 +1,6 @@
 import * as THREE from "./vendor/three.module.js";
 import { icon, glyph, avatar, COLORS } from "./icons.js";
+import { t, vt, locale, toggleLang, onLang, applyStatic } from "./i18n.js";
 import { GLTFLoader } from "./vendor/addons/loaders/GLTFLoader.js";
 import { mergeGeometries, mergeVertices } from "./vendor/addons/utils/BufferGeometryUtils.js";
 
@@ -78,12 +79,13 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 // Carga con barra de progreso (texturas, cielo y personaje)
+let loadPct = 0;
 const manager = new THREE.LoadingManager();
 let loaded = false;
 manager.onProgress = (_u, done, total) => {
   const pct = Math.round((done / Math.max(1, total)) * 100);
   const bar = $("loadBar"); if (bar) bar.style.width = `${pct}%`;
-  const txt = $("loadTxt"); if (txt) txt.textContent = `Preparando el valle… ${pct}%`;
+  loadPct = pct; const txt = $("loadTxt"); if (txt) txt.textContent = t("loading", { pct });
 };
 const ready = () => {
   if (loaded) return; loaded = true;
@@ -467,7 +469,33 @@ const LAYOUT = {
   snow: { side: 15, prop: "crystal" },
   ground: { side: 12, prop: "well" },
   runoff: { side: 0, prop: "bridge" },
+  elnino: { side: -13, prop: "buoy" },
 };
+
+// ---- Pista falsa: El Niño (usa la serie anual de lluvia ya cargada) ----
+function median(a) { const q = [...a].sort((x, y) => x - y), m = q.length >> 1; return q.length % 2 ? q[m] : (q[m - 1] + q[m]) / 2; }
+function senFit(pts) {   // pendiente de Sen e intercepto robusto de una serie [[año, valor], ...]
+  const sl = [];
+  for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) sl.push((pts[j][1] - pts[i][1]) / (pts[j][0] - pts[i][0]));
+  const m = median(sl);
+  return { m, b: median(pts.map((q) => q[1] - m * q[0])) };
+}
+function ninoInfo() {
+  const rain = VARS.find((v) => v.id === "rain");
+  if (!rain || !rain.annual || rain.annual.length < 8) return null;
+  const a = rain.annual, pk = a.reduce((x, y) => (y[1] > x[1] ? y : x));
+  const w = pk[0] + 1, win = a.filter((q) => q[0] <= w);
+  if (win.length < 5 || w >= a[a.length - 1][0]) return null;
+  const f1 = senFit(win), f2 = senFit(a);
+  if (!(f1.m > 0 && f2.m < 0)) return null;     // solo hay lección si el año extremo "engaña" a la tendencia
+  const mean = a.reduce((x, q) => x + q[1], 0) / a.length;
+  const low = a.filter((q) => q[0] > pk[0]).reduce((x, y) => (y[1] < x[1] ? y : x));
+  return { a, win, w, f1, f2, peak: pk[0], mm: pk[1], pct: (pk[1] / mean - 1) * 100, first: a[0][0], last: a[a.length - 1][0], low: low[1], lowYear: low[0] };
+}
+const NINO = ninoInfo();
+const ELNINO = NINO ? { id: "elnino", kind: "elnino", name: "El Niño", station: "Estación del Niño", direction: "down", start: NINO.first, end: NINO.last, certainty: 3 } : null;
+const ENTRIES = [];
+VARS.forEach((v) => { ENTRIES.push(v); if (ELNINO && v.id === "rain") ENTRIES.push(ELNINO); });
 const stations = [];
 const glow = (c, o = 0.25) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
 
@@ -528,6 +556,15 @@ function buildProp(kind, color) {
       b.position.y = k * 0.5; gauge.add(b);
     }
     gauge.position.set(2.2, -0.8, 2.2); g.add(gauge);
+  } else if (kind === "buoy") {
+    const ped = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.5, 0.9, 8), stone); ped.position.y = 0.45;
+    const fl = new THREE.Group(); fl.position.y = 2.2;
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.15, 2, 14), M("#f97316", 0.5));
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 0.45, 14), M("#ffffff", 0.2)); band.position.y = 0.15;
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 2.6, 8), M("#e5e7eb")); mast.position.y = 2.2;
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.38, 12, 10), M(color, 1.2)); lamp.position.y = 3.6;
+    fl.add(body, band, mast, lamp); g.add(ped, fl);
+    g.userData.anim = (tt) => { fl.rotation.z = Math.sin(tt * 1.3) * 0.07; fl.rotation.x = Math.cos(tt * 1.1) * 0.05; fl.position.y = 2.2 + Math.sin(tt * 1.8) * 0.15; lamp.scale.setScalar(1 + 0.15 * Math.sin(tt * 4)); };
   } else {
     const cr = new THREE.Mesh(new THREE.OctahedronGeometry(1.4, 0), M(color, 0.8)); cr.position.y = 3;
     g.add(cr); g.userData.anim = (t) => { cr.rotation.y = t; cr.position.y = 3 + Math.sin(t * 2) * 0.3; };
@@ -535,9 +572,9 @@ function buildProp(kind, color) {
   return g;
 }
 
-VARS.forEach((v, i) => {
+ENTRIES.forEach((v, i) => {
   const lay = LAYOUT[v.id] || { side: i % 2 ? -12 : 12, prop: "crystal" };
-  const z = 122 - i * (240 / Math.max(1, VARS.length - 1 || 1)) * (VARS.length > 1 ? 1 : 0);
+  const z = 122 - i * (240 / Math.max(1, ENTRIES.length - 1 || 1)) * (ENTRIES.length > 1 ? 1 : 0);
   const x = riverX(z) + lay.side;
   const color = (COLORS[v.id] || COLORS.sky)[1];
   const group = new THREE.Group();
@@ -658,8 +695,18 @@ function walkTo(st) {
 // =====================================================================
 // Interfaz: HUD, etiquetas, diálogo
 // =====================================================================
+const MYTH_PTS = 20;
+const byId = (id) => VARS.find((v) => v.id === id);
+const MYTHS = [
+  byId("temp") && byId("temp").direction === "up" && { id: "temp", truth: "true" },
+  byId("snow") && { id: "glacier", truth: "false" },
+  byId("runoff") && byId("runoff").direction === "flat" && { id: "runoff", truth: "unk" },
+  NINO && { id: "nino", truth: "false" },
+  byId("rain") && byId("rain").direction === "down" && { id: "rain", truth: "true" },
+].filter(Boolean);
+if (MYTHS.length < 3) MYTHS.length = 0;       // sin suficientes datos para la ronda, se omite
 let score = 0;
-const MAX = 100 * VARS.length + 100;
+const MAX = 100 * stations.length + 100 + MYTH_PTS * MYTHS.length;
 
 $("titleLogo").innerHTML = icon("mountain", COLORS.sky, 88);
 $("startGly").innerHTML = glyph("go", 22);
@@ -671,19 +718,20 @@ $("sndBtn").innerHTML = glyph("sound", 24);
 $("nextGly").innerHTML = glyph("go", 20);
 $("dlgAvatar").innerHTML = avatar(64);
 $("dlgMore").innerHTML = glyph("go", 18);
-$("tracker").innerHTML = stations.map((s) => `<span class="slot" data-i="${s.i}" title="${s.v.name}">${icon(s.v.id, COLORS[s.v.id], 34)}</span>`).join("");
+$("tracker").innerHTML = stations.map((s) => `<span class="slot" data-i="${s.i}" title="${vt(s.v, "name")}">${icon(s.v.id, COLORS[s.v.id], 34)}</span>`).join("");
 
 const tagLayer = $("tags");
+const tagHTML = (s) => `${icon(s.v.id, COLORS[s.v.id], 40)}<div><div class="t">${vt(s.v, "station")}</div><div class="s">${t(s.solved ? "tag_done" : "tag_todo", { n: s.i + 1 })}</div></div>`;
 const tags = stations.map((s) => {
   const el = document.createElement("div");
   el.className = "tag glass";
-  el.innerHTML = `${icon(s.v.id, COLORS[s.v.id], 40)}<div><div class="t">${s.v.station}</div><div class="s">Pista ${s.i + 1} · por investigar</div></div>`;
+  el.innerHTML = tagHTML(s);
   tagLayer.appendChild(el);
   return { el, anchor: s.pos.clone().add(new THREE.Vector3(0, s.v.id === "runoff" ? 7 : 10.5, 0)), s };
 });
 const intiTag = document.createElement("div");
 intiTag.className = "tag glass";
-intiTag.innerHTML = `${avatar(38)}<div><div class="t">Inti</div><div class="s">guardián del río</div></div>`;
+intiTag.innerHTML = `${avatar(38)}<div><div class="t">Inti</div><div class="s" data-i18n="inti_role">guardián del río</div></div>`;
 tagLayer.appendChild(intiTag);
 tags.push({ el: intiTag, anchor: inti.position.clone().add(new THREE.Vector3(0, 2.75, 0)), s: null });
 
@@ -772,7 +820,7 @@ function syncChrome() {
   $("hud").classList.toggle("hidden", mode === "title" || mode === "cine");
   const left = stations.filter((s) => !s.solved);
   $("next").classList.toggle("hidden", !exploring || auto !== null);
-  $("nextText").textContent = left.length ? `Ir a la pista ${left[0].i + 1}` : "Volver con Inti";
+  $("nextText").textContent = left.length ? t("next_go", { n: left[0].i + 1 }) : t("next_back");
   if (!exploring) $("prompt").classList.add("hidden");
 }
 
@@ -785,6 +833,7 @@ function showHint() {
 }
 
 let near = null;
+const promptLabel = (b) => t(b === "inti" ? "prompt_inti" : b.solved ? "prompt_again" : "prompt_inv");
 function updatePrompt() {
   if (mode !== "explore" || auto) { $("prompt").classList.add("hidden"); near = null; return; }
   let best = null, bd = 12;
@@ -795,7 +844,7 @@ function updatePrompt() {
     near = best;
     if (!best) $("prompt").classList.add("hidden");
     else {
-      $("promptText").textContent = best === "inti" ? "Hablar con Inti" : best.solved ? "Ver otra vez" : "Investigar";
+      $("promptText").textContent = promptLabel(best);
       const p = $("prompt"); p.classList.add("hidden"); void p.offsetWidth; p.classList.remove("hidden");
     }
   }
@@ -816,9 +865,7 @@ $("next").addEventListener("click", () => {
 function talkToInti() {
   const left = stations.filter((s) => !s.solved).length;
   if (!left) return finale();
-  say([left === stations.length
-    ? "Sigue el río río abajo. Las luces de colores marcan cada estación."
-    : `¡Vas bien! Te falta${left > 1 ? "n" : ""} ${left} pista${left > 1 ? "s" : ""}. Busca la próxima luz.`]);
+  say([left === stations.length ? t("talk_first") : t("talk_left", { n: left })]);
 }
 
 function toast(text, ico) {
@@ -834,16 +881,17 @@ function addScore(n) {
 // =====================================================================
 // Panel de pista: predecir -> revelar
 // =====================================================================
-const fmt = (x, d = 0) => x.toLocaleString("es-PE", { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmt = (x, d = 0) => x.toLocaleString(locale(), { minimumFractionDigits: d, maximumFractionDigits: d });
 const signed = (x, d = 0) => (x > 0 ? "+" : x < 0 ? "−" : "") + fmt(Math.abs(x), d);
 
 function headline(v) {
-  if (v.direction === "flat") return { big: "Sin cambio claro", sub: "Aún no hay pruebas de que haya cambiado", cls: "flat" };
-  if (v.id === "temp") return { big: `${signed(v.change, 1)}&nbsp;°C`, sub: `${v.direction === "up" ? "más calor" : "menos calor"} que en ${v.start}`, cls: v.direction };
-  return { big: `${signed(v.change_pct)}&nbsp;%`, sub: `${v.direction === "up" ? v.more : v.less} que en ${v.start}`, cls: v.direction };
+  if (v.direction === "flat") return { big: t("flat_big"), sub: t("flat_sub"), cls: "flat" };
+  const what = vt(v, v.direction === "up" ? "more" : "less");
+  if (v.id === "temp") return { big: `${signed(v.change, 1)}&nbsp;°C`, sub: t("than_in", { what, start: v.start }), cls: v.direction };
+  return { big: `${signed(v.change_pct)}&nbsp;%`, sub: t("than_in", { what, start: v.start }), cls: v.direction };
 }
-const short = (v) => (v.direction === "flat" ? "igual" : v.id === "temp" ? `${signed(v.change, 1)}&nbsp;°C` : `${signed(v.change_pct)}&nbsp;%`);
-const valueText = (v, x) => (v.id === "temp" ? `${fmt(x, 1)}&nbsp;°C` : `${fmt(x)}&nbsp;mm`);
+const short = (v) => (v.direction === "flat" ? t("opt_flat").toLowerCase() : v.id === "temp" ? `${signed(v.change, 1)}&nbsp;°C` : `${signed(v.change_pct)}&nbsp;%`);
+const valueText = (v, x) => (v.id === "temp" ? `${fmt(x, 1)}&nbsp;°C` : v.id === "snow" ? `${fmt(x)}&nbsp;%` : `${fmt(x)}&nbsp;mm`);
 
 function openClue(st) {
   if (mode === "clue") return;
@@ -856,25 +904,28 @@ function openClue(st) {
 }
 function closePanel() {
   $("panel").classList.add("hidden"); $("veil").classList.add("hidden"); document.body.classList.remove("modal");
+  panelRe = null;
   mode = "explore"; syncChrome();
   if (stations.every((s) => s.solved) && !closePanel.done) {
     closePanel.done = true;
-    setTimeout(() => say(["¡Lo lograste, detective! Ya tienes todas las pistas.", "Vamos a mirar el valle desde arriba para cerrar el caso."], finale), 300);
+    setTimeout(() => (MYTHS.length ? say([t("all_clues"), t("myth_intro")], openMyths) : say([t("all_clues"), t("fly_over")], finale)), 300);
   }
 }
 
 function header(st) {
-  return `<button class="close" aria-label="Cerrar" id="pClose">${glyph("close", 18)}</button>
+  return `<button class="close" aria-label="${t("close")}" id="pClose">${glyph("close", 18)}</button>
     <div class="head">${icon(st.v.id, COLORS[st.v.id], 68)}
-      <div><div class="kicker">Pista ${st.i + 1} de ${stations.length} · ${st.v.station}</div>
-      <h2 class="display">${st.v.name}</h2></div></div>`;
+      <div><div class="kicker">${t("clue_kicker", { i: st.i + 1, n: stations.length, station: vt(st.v, "station") })}</div>
+      <h2 class="display">${vt(st.v, "name")}</h2></div></div>`;
 }
 
+let panelRe = null;   // vuelve a dibujar el panel abierto (al cambiar de idioma)
 function renderAsk(st) {
-  const p = $("panel"); p.dataset.phase = "ask";
-  const opts = [["up", "Subió", COLORS.temp], ["down", "Bajó", COLORS.rain], ["flat", "Igual", COLORS.neutral]];
+  if (st.v.kind === "elnino") return renderNinoAsk(st);
+  const p = $("panel"); p.dataset.phase = "ask"; panelRe = () => renderAsk(st);
+  const opts = [["up", t("opt_up"), COLORS.temp], ["down", t("opt_down"), COLORS.rain], ["flat", t("opt_flat"), COLORS.neutral]];
   p.innerHTML = `${header(st)}
-    <div class="q">Desde ${st.v.start}, ¿qué crees que pasó con <b>${st.v.noun}</b>?</div>
+    <div class="q">${t("ask_q", { start: st.v.start, noun: vt(st.v, "noun") })}</div>
     <div class="choices">${opts.map(([k, l, c]) => `<button class="choice" data-k="${k}">${icon(k, c, 58)}<span>${l}</span></button>`).join("")}</div>`;
   $("pClose").onclick = closePanel;
   p.querySelectorAll(".choice").forEach((b) => b.addEventListener("click", () => {
@@ -884,13 +935,14 @@ function renderAsk(st) {
 }
 
 function renderReveal(st, fresh) {
-  const v = st.v, p = $("panel"); p.dataset.phase = "reveal";
+  if (st.v.kind === "elnino") return renderNinoReveal(st, fresh);
+  const v = st.v, p = $("panel"); p.dataset.phase = "reveal"; panelRe = () => renderReveal(st, false);
   const h = headline(v), ok = st.guess === v.direction;
   const allRight = fresh && stations.every((s) => s.solved) && stations.every((s) => s.guess === s.v.direction);
   const dots = [1, 2, 3, 4, 5].map((k) => `<i class="${k <= v.certainty ? "on" : ""}" style="animation-delay:${0.5 + k * 0.08}s"></i>`).join("");
-  const certLabel = ["", "muy baja", "baja", "alta", "muy alta", "casi total"][v.certainty];
+  const certLabel = t("cert_labels")[v.certainty];
   const extra = v.direction === "flat" && v.years_needed != null
-    ? `<div class="sub" style="font-size:.98rem">Para saberlo harían falta unos <b>${v.years_needed} años</b> más de datos.</div>` : "";
+    ? `<div class="sub" style="font-size:.98rem">${t("years_more", { n: v.years_needed })}</div>` : "";
   p.innerHTML = `${header(st)}
     <div class="result">
       <div class="viz">${v.id === "temp" ? thermoSVG(v) : tankSVG(v)}</div>
@@ -898,6 +950,7 @@ function renderReveal(st, fresh) {
         <div class="big ${h.cls}">${h.big}</div>
         <div class="sub">${h.sub}</div>
         ${extra}
+        ${vt(v, "note") ? `<div class="sub" style="font-size:.9rem;opacity:.85">${vt(v, "note")}</div>` : ""}
         ${v.direction === "flat" ? "" : `<div class="ba">
           <div><div class="y">${v.start}</div><div class="v">${valueText(v, v.before)}</div></div>
           ${glyph("go", 22, "rgba(255,255,255,.6)")}
@@ -907,23 +960,137 @@ function renderReveal(st, fresh) {
       ${sparkSVG(v, st.color)}
     </div>
     <div class="meta">
-      <div class="cert">Certeza <span class="dots">${dots}</span> <b style="color:#fff">${certLabel}</b></div>
-      <div class="stamp ${v.direction === "flat" ? "no" : "ok"}">${v.direction === "flat" ? "SIN PRUEBAS" : "CONFIRMADO"}</div>
+      <div class="cert">${t("certainty")} <span class="dots">${dots}</span> <b style="color:#fff">${certLabel}</b></div>
+      <div class="stamp ${v.direction === "flat" || v.evidence ? "no" : "ok"}">${v.direction === "flat" ? t("stamp_none") : v.evidence ? (t("evidence")[v.evidence] || v.evidence.toUpperCase()) : t("stamp_ok")}</div>
     </div>
     ${st.guess ? `<div class="verdict ${ok ? "ok" : "ko"}">${icon(ok ? "check" : "search", ok ? COLORS.ok : COLORS.ko, 40)}
-       <div><b>${ok ? "¡Acertaste! +100" : "Los datos dicen otra cosa"}</b>${allRight ? ` <span style="color:var(--gold);font-weight:700">· ¡Todas correctas! +100</span>` : ""}</div></div>` : ""}
-    <div class="panel-actions"><a class="btn ghost sm" href="datos.html#v=${v.id}" target="_blank" rel="noopener">${glyph("chart", 20)} Explorar estos datos</a><button class="btn" id="pGo">${stations.every((s) => s.solved) ? "Cerrar el caso" : "Seguir explorando"} ${glyph("go", 20)}</button></div>`;
+       <div><b>${ok ? t("v_ok") : t("v_ko")}</b>${allRight ? ` <span style="color:var(--gold);font-weight:700">${t("v_all")}</span>` : ""}</div></div>` : ""}
+    <div class="panel-actions"><a class="btn ghost sm" href="datos.html#v=${v.id}" target="_blank" rel="noopener">${glyph("chart", 20)} ${t("explore_data")}</a><button class="btn" id="pGo">${stations.every((s) => s.solved) ? t("close_case") : t("keep")} ${glyph("go", 20)}</button></div>`;
   $("pClose").onclick = closePanel; $("pGo").onclick = closePanel;
-  if (!fresh) return;
-  // efectos: puntos, marcador, estación iluminada
+  if (fresh) revealEffects(st, ok, allRight);
+}
+// efectos al resolver una pista: puntos, marcador, estación iluminada
+function revealEffects(st, ok, allRight) {
   sfx.reveal();
   setTimeout(() => (ok ? sfx.win() : sfx.miss()), 900);
   if (ok) setTimeout(() => addScore(100), 950);
   $("tracker").querySelector(`[data-i="${st.i}"]`).classList.add("done");
   tags[st.i].el.classList.add("done");
-  tags[st.i].el.querySelector(".s").textContent = `Pista ${st.i + 1} · resuelta`;
+  tags[st.i].el.querySelector(".s").textContent = t("tag_done", { n: st.i + 1 });
   st.ring.material.color.set("#4ade80"); st.beam.material.color.set("#4ade80");
   if (allRight) setTimeout(() => addScore(100), 1600);
+}
+
+// ---------- Pista falsa: El Niño ----------
+const ninoParams = () => ({ peak: NINO.peak, mm: fmt(NINO.mm), pct: fmt(NINO.pct), w: NINO.w, first: NINO.first, last: NINO.last,
+  s1: signed(NINO.f1.m, 0), s2: signed(NINO.f2.m, 0) });
+
+function barsSVG({ pts, lines = [], animate = false }) {
+  const N = NINO, w = 440, h = 150, pl = 8, pr = 8, top = 18, bot = 24;
+  const ymax = Math.max(...N.a.map((q) => q[1])) * 1.08, n = N.last - N.first + 1, bw = (w - pl - pr) / n;
+  const X = (yr) => pl + (yr - N.first) * bw, Y = (v) => h - bot - (v / ymax) * (h - bot - top);
+  const lbl = (yr, hot) => `<text x="${X(yr) + bw / 2}" y="${h - 7}" text-anchor="middle" font-size="12" font-family="Inter" fill="${hot ? "#fb923c" : "rgba(255,255,255,.55)"}" ${hot ? 'font-weight="700"' : ""}>${yr}</text>`;
+  const bars = pts.map((q) => {
+    const late = animate && q[0] > N.w, hot = q[0] === N.peak;
+    return `<rect x="${(X(q[0]) + bw * 0.12).toFixed(1)}" y="${Y(q[1]).toFixed(1)}" width="${(bw * 0.76).toFixed(1)}" height="${(h - bot - Y(q[1])).toFixed(1)}" rx="3" fill="${hot ? "#fb923c" : "rgba(125,211,252,.5)"}"${late ? ' opacity="0"' : ""}>${late ? `<animate attributeName="opacity" from="0" to="1" dur=".4s" begin="${(0.3 + (q[0] - N.w) * 0.1).toFixed(2)}s" fill="freeze"/>` : ""}</rect>`;
+  }).join("");
+  const ls = lines.map((l, k) => `<line x1="${(X(l.xa) + bw / 2).toFixed(1)}" y1="${Y(l.m * l.xa + l.b).toFixed(1)}" x2="${(X(l.xb) + bw / 2).toFixed(1)}" y2="${Y(l.m * l.xb + l.b).toFixed(1)}" stroke="${l.color}" stroke-width="3" stroke-dasharray="7 6" stroke-linecap="round"${animate ? ' opacity="0"' : ""}>${animate ? `<animate attributeName="opacity" from="0" to="1" dur=".5s" begin="${(0.2 + k * 1.4).toFixed(1)}s" fill="freeze"/>` : ""}</line>`).join("");
+  return `<svg class="bars" viewBox="0 0 ${w} ${h}" aria-hidden="true"><line x1="${pl}" x2="${w - pr}" y1="${h - bot}" y2="${h - bot}" stroke="rgba(255,255,255,.25)"/>${bars}${ls}${lbl(N.first)}${lbl(N.last)}${lbl(N.peak, true)}</svg>`;
+}
+
+function renderNinoAsk(st) {
+  const p = $("panel"); p.dataset.phase = "ask"; panelRe = () => renderNinoAsk(st);
+  const P = ninoParams(), opts = [["up", t("nino_opt_up"), COLORS.temp], ["down", t("nino_opt_down"), COLORS.rain]];
+  p.innerHTML = `${header(st)}
+    <div class="q" style="margin:20px 0 2px">${t("nino_q", P)}</div>
+    <div class="legrow"><span>${t("nino_chart_ask", P)}</span></div>
+    ${barsSVG({ pts: NINO.win })}
+    <div class="choices two">${opts.map(([k, l, c]) => `<button class="choice txt" data-k="${k}">${icon(k, c, 52)}<span>${l}</span></button>`).join("")}</div>`;
+  $("pClose").onclick = closePanel;
+  p.querySelectorAll(".choice").forEach((b) => b.addEventListener("click", () => { st.guess = b.dataset.k; st.solved = true; renderNinoReveal(st, true); }));
+}
+
+function renderNinoReveal(st, fresh) {
+  const p = $("panel"); p.dataset.phase = "reveal"; panelRe = () => renderNinoReveal(st, false);
+  const ok = st.guess === "down", P = ninoParams();
+  const allRight = fresh && stations.every((s) => s.solved) && stations.every((s) => s.guess === s.v.direction);
+  const lines = [{ ...NINO.f1, xa: NINO.first, xb: NINO.w, color: "#fbbf24" }, { ...NINO.f2, xa: NINO.first, xb: NINO.last, color: "#ffffff" }];
+  p.innerHTML = `${header(st)}
+    <div class="big flat" style="margin-top:14px">${t("nino_big")}</div>
+    <div class="sub">${t("nino_sub", P)}</div>
+    ${barsSVG({ pts: NINO.a, lines, animate: fresh })}
+    <div class="legrow"><span><i class="sq" style="background:#fb923c"></i>${t("nino_leg_peak")}</span>
+      <span><i style="border-color:#fbbf24"></i>${t("nino_leg_a", P)}</span><span><i style="border-color:#fff"></i>${t("nino_leg_b", P)}</span></div>
+    <div class="sub" style="font-size:.95rem">${t("nino_note")}</div>
+    <div class="meta" style="justify-content:flex-end;margin-top:8px"><div class="stamp no">${t("nino_stamp")}</div></div>
+    <div class="verdict ${ok ? "ok" : "ko"}">${icon(ok ? "check" : "search", ok ? COLORS.ok : COLORS.ko, 40)}
+      <div><b>${ok ? t("v_ok") : t("nino_ko")}</b>${allRight ? ` <span style="color:var(--gold);font-weight:700">${t("v_all")}</span>` : ""}</div></div>
+    <div class="panel-actions"><button class="btn" id="pGo">${stations.every((s) => s.solved) ? t("close_case") : t("keep")} ${glyph("go", 20)}</button></div>`;
+  $("pClose").onclick = closePanel; $("pGo").onclick = closePanel;
+  if (fresh) revealEffects(st, ok, allRight);
+}
+
+// ---------- ¿Dato o mito? ----------
+let mythState = null;
+const MYTH_LABEL = { true: "myth_true", false: "myth_false", unk: "myth_unk" };
+function mythParams(id) {
+  const v = byId(id === "glacier" ? "snow" : id === "nino" ? "rain" : id);
+  if (id === "temp") return { pd: fmt(Math.abs(v.per_decade), 2), chg: fmt(Math.abs(v.change), 1), start: v.start };
+  if (id === "rain") return { start: v.start, end: v.end, pct: fmt(Math.abs(v.change_pct)) };
+  if (id === "glacier") return { before: fmt(v.before, 1), now: fmt(v.now, 1) };
+  if (id === "nino") return { peak: NINO.peak, mm: fmt(NINO.mm), low: fmt(NINO.low), lowYear: NINO.lowYear };
+  if (id === "runoff") return { p: fmt(v.p * 100), yrs: v.years_needed };
+  return {};
+}
+function openMyths() {
+  mode = "clue"; auto = null; syncChrome();
+  $("veil").classList.remove("hidden"); document.body.classList.add("modal");
+  $("panel").classList.remove("hidden");
+  mythState = { i: 0, right: 0, answer: null };
+  renderMyth(); sfx.open();
+}
+const mythHeader = (kicker) => `<button class="close" aria-label="${t("close")}" id="pClose">${glyph("close", 18)}</button>
+  <div class="head">${icon("search", COLORS.sky, 68)}<div><div class="kicker">${kicker}</div><h2 class="display">${t("myth_title")}</h2></div></div>`;
+function renderMyth() {
+  const p = $("panel"), S = mythState; p.dataset.phase = "myth"; panelRe = renderMyth;
+  if (S.i >= MYTHS.length) return renderMythEnd();
+  const m = MYTHS[S.i], P = mythParams(m.id), claim = t("claim_" + m.id, P);
+  const head = mythHeader(t("myth_kicker", { i: S.i + 1, n: MYTHS.length }));
+  if (S.answer == null) {
+    const opts = [["true", "check", COLORS.ok], ["false", "close", COLORS.ko], ["unk", "info", COLORS.neutral]];
+    p.innerHTML = `${head}<div class="mythq">“${claim}”</div>
+      <div class="choices">${opts.map(([k, ic, c]) => `<button class="choice" data-k="${k}">${icon(ic, c, 58)}<span>${t(MYTH_LABEL[k])}</span></button>`).join("")}</div>`;
+    p.querySelectorAll(".choice").forEach((b) => b.addEventListener("click", () => {
+      S.answer = b.dataset.k;
+      const good = S.answer === m.truth;
+      if (good) { S.right++; addScore(MYTH_PTS); }
+      sfx.reveal(); setTimeout(() => (good ? sfx.win() : sfx.miss()), 300);
+      renderMyth();
+    }));
+  } else {
+    const good = S.answer === m.truth, last = S.i === MYTHS.length - 1;
+    p.innerHTML = `${head}<div class="mythq">“${claim}”</div>
+      <div class="verdict ${good ? "ok" : "ko"}" style="animation-delay:0s">${icon(good ? "check" : "search", good ? COLORS.ok : COLORS.ko, 40)}
+        <div><b>${good ? t("myth_right", { pts: MYTH_PTS }) : t("myth_wrong", { ans: t(MYTH_LABEL[m.truth]) })}</b></div></div>
+      <div class="mythexp">${t("expl_" + m.id, P)}</div>
+      <div class="panel-actions"><button class="btn" id="mNext">${t(last ? "myth_result" : "myth_next")} ${glyph("go", 20)}</button></div>`;
+    $("mNext").onclick = () => { S.i++; S.answer = null; sfx.click(); renderMyth(); };
+  }
+  $("pClose").onclick = closeMyths;
+}
+function renderMythEnd() {
+  const p = $("panel"), S = mythState;
+  p.innerHTML = `${mythHeader(t("myth_title"))}
+    <div class="big flat" style="margin-top:24px">${t("myth_score", { k: S.right, n: MYTHS.length })}</div>
+    <div class="mythexp">${t("myth_sum")}</div>
+    <div class="panel-actions"><button class="btn" id="mDone">${t("close_case")} ${glyph("go", 20)}</button></div>`;
+  $("pClose").onclick = $("mDone").onclick = closeMyths;
+}
+function closeMyths() {
+  $("panel").classList.add("hidden"); $("veil").classList.add("hidden"); document.body.classList.remove("modal");
+  panelRe = null; mythState = null;
+  mode = "explore"; syncChrome();
+  say([t("fly_over")], finale);
 }
 
 // ---------- visualizaciones ----------
@@ -991,52 +1158,61 @@ function sparkSVG(v, color) {
 // =====================================================================
 // Final: vista aérea, veredicto y máquina del tiempo
 // =====================================================================
+let finalePlay = null;
 function finale() {
   mode = "finale"; auto = null; syncChrome();
   $("hint").classList.add("hidden");
   const fz = 30, look = new THREE.Vector3(riverX(fz) + 45, 40, fz - 30);
   flyTo(new THREE.Vector3(riverX(fz) - 60, 92, fz + 70), look, 3.2, () => {});
   sfx.win();
+  renderFinale(true);
+}
+function renderFinale(animate) {
+  clearInterval(finalePlay);
   const temp = VARS.find((v) => v.id === "temp");
   const water = VARS.filter((v) => v.id !== "temp" && v.direction === "down");
-  const title = temp && temp.direction === "up" && water.length ? "Más calor, menos agua." : "El caso sigue abierto.";
-  const pct = score / MAX;
-  const rank = pct >= 0.8 ? "Sherlock del clima" : pct >= 0.5 ? "Detective experto" : "Detective en formación";
+  const title = temp && temp.direction === "up" && water.length ? t("f_title_yes") : t("f_title_no");
+  const pct = score / MAX, ranks = t("ranks");
+  const rank = pct >= 0.8 ? ranks[2] : pct >= 0.5 ? ranks[1] : ranks[0];
+  const keepYr = $("tm") ? +$("tm").value : null;
   const f = $("finale");
   f.innerHTML = `
-    <div class="stamp ok" style="position:static;display:inline-block;transform:rotate(-4deg)">CASO RESUELTO</div>
+    <div class="stamp ok" style="position:static;display:inline-block;transform:rotate(-4deg)">${t("f_stamp")}</div>
     <h2 class="display">${title}</h2>
-    <p>La época seca será la más difícil para Huaraz, el riego y la energía.</p>
+    <p>${t("f_p")}</p>
     <div class="chain">${VARS.map((v, k) => `<div class="n" style="animation-delay:${0.2 + k * 0.12}s">${icon(v.id, COLORS[v.id], 44)}
-      <div class="v ${v.direction}">${short(v)}</div><div class="l">${v.name}</div></div>`).join("")}</div>
-    <div class="scorebox">${icon("trophy", COLORS.star, 52)}<div><div class="rank">${rank}</div><div class="pts">${score} de ${MAX} puntos</div></div></div>
+      <div class="v ${v.direction}">${short(v)}</div><div class="l">${vt(v, "name")}</div></div>`).join("")}</div>
+    <div class="scorebox">${icon("trophy", COLORS.star, 52)}<div><div class="rank">${rank}</div><div class="pts">${t("f_points", { s: score, m: MAX })}</div></div></div>
     ${temp ? `<div class="timebox">
-      <div class="row">${icon("time", COLORS.snow, 40)}<div><div class="kicker" style="font-size:.74rem;letter-spacing:.12em;color:var(--muted);text-transform:uppercase">Máquina del tiempo</div>
+      <div class="row">${icon("time", COLORS.snow, 40)}<div><div class="kicker" style="font-size:.74rem;letter-spacing:.12em;color:var(--muted);text-transform:uppercase">${t("f_time")}</div>
       <div class="yr" id="tmYear">${temp.start}</div></div></div>
-      <input type="range" id="tm" min="${temp.start}" max="${temp.end}" value="${temp.start}" step="1" aria-label="Año">
+      <input type="range" id="tm" min="${temp.start}" max="${temp.end}" value="${temp.start}" step="1" aria-label="${t("f_year")}">
       <div class="info" id="tmInfo"></div></div>` : ""}
     <div class="actions">
-      <a class="btn ghost" href="datos.html" target="_blank" rel="noopener">${glyph("chart", 20)} Ver datos</a>
-      <button class="btn ghost" id="fSci">${glyph("science", 20)} La ciencia</button>
-      <button class="btn" id="fAgain">${glyph("replay", 20)} Jugar de nuevo</button>
+      <a class="btn ghost" href="datos.html" target="_blank" rel="noopener">${glyph("chart", 20)} ${t("f_data")}</a>
+      <button class="btn ghost" id="fSci">${glyph("science", 20)} ${t("f_sci")}</button>
+      <button class="btn" id="fAgain">${glyph("replay", 20)} ${t("f_again")}</button>
     </div>`;
   f.classList.remove("hidden");
   $("fSci").onclick = openScience;
   $("fAgain").onclick = () => location.reload();
   if (temp) {
     const tm = $("tm");
+    if (!animate && keepYr != null) tm.value = keepYr;
     const upd = () => {
       const yr = +tm.value, frac = (yr - temp.start) / Math.max(1, temp.end - temp.start);
       const dT = (temp.now - temp.before) * frac;
       snowAlt = BASE_SNOW + dT * 154;     // ~154 m por °C (gradiente de 6.5 °C/km)
       paintTerrain();
       $("tmYear").textContent = yr;
-      $("tmInfo").innerHTML = `<b style="color:#fff">${signed(dT, 1)}&nbsp;°C</b> · la nieve empieza <b style="color:#fff">${fmt(dT * 154)}&nbsp;m</b> más arriba <span class="lostkey"></span> nieve perdida`;
+      $("tmInfo").innerHTML = t("f_info", { dT: signed(dT, 1), m: fmt(dT * 154) });
     };
     tm.addEventListener("input", upd); upd();
-    let yr = temp.start;   // pequeña animación automática al entrar
-    const play = setInterval(() => { yr += 1; if (yr > temp.end) return clearInterval(play); tm.value = yr; upd(); }, 70);
-    tm.addEventListener("pointerdown", () => clearInterval(play), { once: true });
+    if (animate) {
+      let yr = temp.start;   // pequeña animación automática al entrar
+      finalePlay = setInterval(() => { yr += 1; if (yr > temp.end) return clearInterval(finalePlay); tm.value = yr; upd(); }, 70);
+      tm.addEventListener("pointerdown", () => clearInterval(finalePlay), { once: true });
+    }
   }
 }
 
@@ -1061,25 +1237,15 @@ function updateCine(dt) {
 // =====================================================================
 function openScience() {
   const s = $("science");
-  s.innerHTML = `<button class="close" id="sClose" aria-label="Cerrar">${glyph("close", 18)}</button>
-    <div class="head" style="display:flex;gap:14px;align-items:center">${icon("science", COLORS.sky, 52)}<h2 class="display">Cómo lo sabemos</h2></div>
-    <h3>Los datos</h3>
-    <ul>${VARS.map((v) => `<li><b style="color:#fff">${v.name}</b>: ${v.source}, ${v.start}–${v.end}, promedio mensual sobre la cuenca alta del Santa.</li>`).join("")}</ul>
-    <p>Descargados de NASA GES DISC Giovanni (serie de tiempo promediada por área).</p>
-    <h3>El método</h3>
-    <ul>
-      <li>Quitamos el ciclo de las estaciones: cada mes se compara con su propio promedio.</li>
-      <li>Prueba de Mann-Kendall con corrección de Hamed-Rao: ¿hay una tendencia sostenida o es azar?</li>
-      <li>Pendiente de Sen: cuánto cambia, resistente a años extremos. “Antes” y “ahora” salen de esa línea.</li>
-      <li>Certeza: 5 puntos si la probabilidad de azar es menor a 0.1&nbsp;%, 3 puntos si es menor a 5&nbsp;%.</li>
-    </ul>
-    <h3>Lo que hay que tener en cuenta</h3>
-    <ul>
-      <li>MERRA-2 y GLDAS son modelos alimentados con observaciones, no mediciones directas. GLDAS no simula glaciares.</li>
-      <li>Las celdas son grandes (25–60 km): mezclan nevados, valles y quebradas.</li>
-      <li>Fenómenos como El Niño pesan mucho en series cortas, como la de lluvia.</li>
-      <li>La línea de nieve del mapa es ilustrativa: unos 150 m más arriba por cada °C.</li>
-    </ul>`;
+  s.innerHTML = `<button class="close" id="sClose" aria-label="${t("close")}">${glyph("close", 18)}</button>
+    <div class="head" style="display:flex;gap:14px;align-items:center">${icon("science", COLORS.sky, 52)}<h2 class="display">${t("s_title")}</h2></div>
+    <h3>${t("s_data")}</h3>
+    <ul>${VARS.map((v) => `<li>${t("s_each", { name: vt(v, "name"), source: vt(v, "source"), start: v.start, end: v.end })}</li>`).join("")}</ul>
+    <p>${t("s_dl")}</p>
+    <h3>${t("s_method")}</h3>
+    <ul>${t("s_m").map((x) => `<li>${x.replace("0.1 %", "0.1&nbsp;%").replace("5 %", "5&nbsp;%")}</li>`).join("")}</ul>
+    <h3>${t("s_care")}</h3>
+    <ul>${t("s_c").map((x) => `<li>${x}</li>`).join("")}</ul>`;
   s.classList.remove("hidden");
   $("veil").classList.remove("hidden"); document.body.classList.add("modal");
   $("sClose").onclick = closeScience;
@@ -1131,13 +1297,6 @@ $("sndBtn").onclick = () => {
 // =====================================================================
 // Flujo principal
 // =====================================================================
-const introLines = [
-  "¡Hola, detective! Soy Inti, guardián del río Santa.",
-  "Detrás de mí está la Cordillera Blanca. Sus glaciares dan agua a todo este valle.",
-  "La gente dice que el río ya no es el mismo. ¿Será cierto o solo fueron años malos?",
-  `La NASA mide este valle desde el espacio. Dejó ${stations.length} pistas a lo largo del río.`,
-  "En cada estación, primero apuesta qué pasó. Luego mira lo que dicen los datos.",
-];
 
 $("startBtn").addEventListener("click", () => {
   audio(); sfx.click();
@@ -1147,7 +1306,7 @@ $("startBtn").addEventListener("click", () => {
   const look = inti.position.clone().add(new THREE.Vector3(0, 1.55, 0));
   player.pitch = Math.atan2(look.y - eye.y, Math.hypot(look.x - eye.x, look.z - eye.z));
   flyTo(eye, look, 3.0, () => {
-    say(introLines, () => { showHint(); syncChrome(); });
+    say(t("intro", { n: stations.length }), () => { showHint(); syncChrome(); });
   });
 });
 
@@ -1166,6 +1325,24 @@ function resize() {
   camera.fov = w < 700 ? 78 : 68; camera.updateProjectionMatrix();
 }
 addEventListener("resize", resize); resize();
+
+// =====================================================================
+// Idioma (ES / EN)
+// =====================================================================
+function relabel() {
+  applyStatic();
+  if ($("loadTxt")) $("loadTxt").textContent = t("loading", { pct: loadPct });
+  $("tracker").querySelectorAll(".slot").forEach((el, k) => { el.title = vt(stations[k].v, "name"); });
+  tags.forEach((tg) => { if (tg.s) tg.el.innerHTML = tagHTML(tg.s); });
+  syncChrome();
+  if (near) $("promptText").textContent = promptLabel(near);
+  if (!$("panel").classList.contains("hidden") && panelRe) panelRe();
+  if (!$("science").classList.contains("hidden")) openScience();
+  if (mode === "finale") renderFinale(false);
+}
+document.querySelectorAll(".js-lang").forEach((b) => b.addEventListener("click", toggleLang));
+onLang(relabel);
+applyStatic();
 
 const clock = new THREE.Clock();
 // Calidad automática: si el equipo no da abasto (p. ej. gráficos integrados), baja resolución y luego sombras.
@@ -1215,5 +1392,5 @@ window.__game = {
   get mode() { return mode; }, stations, player, inti, INTI, camera,
   walkTo: (i) => walkTo(stations[i]), open: (i) => openClue(stations[i]),
   skipDialog: () => { while (dlg) { dlg.shown = 1e9; advanceDialog(); } },
-  finale,
+  finale, openMyths, MYTHS, NINO,
 };

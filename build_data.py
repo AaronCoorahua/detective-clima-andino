@@ -1,22 +1,18 @@
-"""
-Convierte los CSV de Giovanni (data/*.csv) en web/data.js para el juego 3D.
-
-    python build_data.py
-
-Usa el mismo análisis que trend_analysis.py (anomalías sin estacionalidad,
-Mann-Kendall Hamed-Rao y pendiente de Sen) y lo traduce a lenguaje simple:
-valor "antes" y "ahora" según la línea de tendencia, cambio total y certeza.
-"""
-
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
-
-from giovanni_trends import describe, read_giovanni
-from trend_analysis import series_trend
+import pandas as pd
+import pymannkendall as mk
+from scipy import stats
 
 ROOT = Path(__file__).parent
+sys.path.insert(0, str(ROOT / "analisis"))
+
+from giovanni_trends import describe, read_giovanni  # noqa: E402
+from trend_analysis import series_trend  # noqa: E402
+
 ALPHA = 0.05
 
 # Clave Giovanni -> datos de la estación del juego. Conversión a unidades "humanas".
@@ -121,12 +117,85 @@ def build(path):
         annual=annual, monthly=monthly, url=giovanni_url(path),
         unit_month="°C" if not info["per_year"] else "mm en el mes",
         unit_year="°C" if not info["per_year"] else "mm al año",
+        per_year=info["per_year"],
     )
     return out
 
 
+# ------------------------------------------------------------- nieve (AppEEARS)
+SNOW_POINT = "CB5"          # punto en el borde del glaciar (-9.90, -77.19)
+DRY = [5, 6, 7, 8, 9]       # época seca
+APPEEARS_URL = "https://appeears.earthdatacloud.nasa.gov/"
+
+
+def build_snow():
+    files = sorted((ROOT / "data" / "appeears").glob("*MOD10A2*results.csv"))
+    if not files:
+        return None
+    df = pd.read_csv(files[0], parse_dates=["Date"])
+    c = "MOD10A2_061_Maximum_Snow_Extent"          # 200 nieve, 25 sin nieve, 50 nube
+    d = df[(df.ID == SNOW_POINT) & df[c].isin([25, 200]) & df.Date.dt.year.between(2001, 2025)].copy()
+    d["s"] = (d[c] == 200) * 100.0
+    d = d.set_index("Date")
+
+    # Indicador principal: % de composites despejados con nieve en la época seca, por año.
+    dry = d[d.index.month.isin(DRY)].s
+    g = dry.groupby(dry.index.year).agg(["mean", "count"])
+    annual_s = g[g["count"] >= 4]["mean"]
+    r = mk.hamed_rao_modification_test(annual_s.values, alpha=ALPHA)
+    yrs = annual_s.index.values.astype(float)
+    sen = stats.theilslopes(annual_s.values, yrs)
+    yc = (yrs[0] + yrs[-1]) / 2
+    level = float(np.median(annual_s.values - sen.slope * (yrs - yc)))
+    before = level + sen.slope * (yrs[0] - yc)
+    now = level + sen.slope * (yrs[-1] - yc)
+
+    # Serie mensual (para el explorador) y su línea de Sen sobre anomalías.
+    s = d.s.resample("MS").mean().reindex(pd.date_range("2001-01-01", "2025-12-01", freq="MS"))
+    rm = series_trend(s, ALPHA)
+    a = rm["anomalies"]
+    t = np.arange(len(a))
+    m = rm["sen_slope_per_decade"] / 120
+    tc = (len(a) - 1) / 2
+    lvl_m = float(s.loc[a.index].mean()) + float(np.nanmedian(a.values - m * (t - tc)))
+    clim = s.groupby(s.index.month).transform("mean")
+    monthly = [[i.strftime("%Y-%m"), round(float(v), 2), round(float(v - c_), 2)]
+               for i, v, c_ in zip(s.index, s.values, clim.values) if not np.isnan(v)]
+
+    sig = bool(r.h)
+    lat, lon = df.loc[df.ID == SNOW_POINT, ["Latitude", "Longitude"]].iloc[0]
+    return dict(
+        key="MOD10A2", id="snow", order=2, name="Nieve", station="Estación de la Nieve",
+        unit="% con nieve", noun="la nieve en el borde del glaciar en época seca",
+        more="más nieve", less="menos nieve",
+        source=f"Cobertura de nieve MODIS Terra MOD10A2 v6.1 (AppEEARS), punto {SNOW_POINT} "
+               f"({lat:.2f}, {lon:.2f}) en el borde del glaciar",
+        start=int(annual_s.index.min()), end=int(annual_s.index.max()),
+        before=round(before, 1), now=round(now, 1), change=round(now - before, 1),
+        change_pct=round(100 * (now - before) / before, 1) if before else None,
+        per_decade=round(sen.slope * 10, 2), p=float(r.p), significant=sig,
+        direction=("up" if r.trend == "increasing" else "down") if sig else "flat",
+        certainty=min(certainty(r.p), 2),     # un solo punto: certeza baja a propósito
+        evidence="indicio",
+        note=(f"Es un solo punto de 500 m en el borde del glaciar. Los otros 5 puntos que medimos "
+              f"están cubiertos de nieve casi todo el año, así que no muestran cambio. Con datos "
+              f"mensuales la tendencia no llega a ser significativa (p={rm['p_value']:.2f})."),
+        years_needed=None,
+        annual=[[int(y), round(float(v), 1)] for y, v in annual_s.items()],
+        monthly=monthly, trend_month=[round(lvl_m - m * tc, 2), round(lvl_m + m * tc, 2)],
+        url=APPEEARS_URL, url_label="Reproducir en NASA AppEEARS",
+        foot=("Fuente: MODIS Terra MOD10A2 v6.1 (máxima extensión de nieve en 8 días), descargado de "
+              "NASA AppEEARS. Solo se cuentan los compuestos sin nubes. Tendencia: Mann-Kendall con "
+              "corrección de Hamed-Rao y pendiente de Sen sobre el % anual de la época seca (mayo-septiembre)."),
+        unit_month="% con nieve", unit_year="% con nieve (may-sep)", per_year=False,
+    )
+
+
 def main():
-    items = [v for v in (build(f) for f in sorted((ROOT / "data").glob("*.csv"))) if v]
+    items = [v for v in (build(f) for f in sorted((ROOT / "data" / "giovanni").glob("*.csv"))) if v]
+    snow = build_snow()
+    if snow:
+        items = [v for v in items if v["id"] != "snow"] + [snow]
     items.sort(key=lambda v: v["order"])
     dest = ROOT / "web" / "data.js"
     dest.write_text("// Generado por build_data.py — no editar a mano.\nwindow.CASE = "

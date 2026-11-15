@@ -1,7 +1,16 @@
-streamlit>=1.45
-plotly>=5.24
+# Análisis y generación de datos del juego
 pandas
 numpy
 scipy
 pymannkendall
 matplotlib
+# Prototipo en Streamlit (opcional)
+streamlit>=1.45
+plotly>=5.24
+# Descargas automáticas (opcional)
+requests
+xarray
+netCDF4
+h5netcdf
+dask
+earthaccess

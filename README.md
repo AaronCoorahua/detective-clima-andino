@@ -1,66 +1,325 @@
-# Detective del Clima Andino
+<div align="center">
 
-**NASA Space Apps Challenge 2026 · Reto: _Be an Earth System Trend Detective_**
+<img src="docs/img/banner_en.svg" alt="Andean Climate Detective banner" width="100%">
 
-Un juego 3D en primera persona en el navegador para descubrir, con datos abiertos de la NASA, si el agua de la cuenca alta del río Santa (Cordillera Blanca, Áncash, Perú) está cambiando de verdad.
+<br>
 
-Recorres el valle con Inti, el guardián del río, y en cada una de las 4 estaciones primero predices qué pasó y después ves lo que dicen los datos. Al final, una máquina del tiempo muestra cuánto sube la línea de nieve con el calentamiento. El explorador de datos permite revisar cada serie a fondo.
+**English** &nbsp;|&nbsp; [Español](README.es.md)
 
-## Qué encontramos
+<br>
 
-| Variable (fuente) | Periodo | Cambio | ¿Significativo? |
-|---|---|---|---|
-| Temperatura del aire a 2 m (MERRA-2) | 1981–2025 | +1.2 °C (8.9 → 10.1 °C) | Sí (p < 0.001) |
-| Lluvia (GPM IMERG) | 2006–2025 | −33 % | Sí (p = 0.018) |
-| Agua subterránea / caudal base (GLDAS Noah 2.1) | 2000–2025 | −35 % | Sí (p < 0.001) |
-| Escorrentía superficial (GLDAS Noah 2.1) | 2000–2025 | sin cambio claro | No (p = 0.48) |
+![NASA Space Apps 2026](https://img.shields.io/badge/NASA%20Space%20Apps-2026-0B3D91?style=for-the-badge)
+![Challenge](https://img.shields.io/badge/Challenge-Earth%20System%20Trend%20Detective-2a78d6?style=for-the-badge)
+![Location](https://img.shields.io/badge/Lima%2C%20Peru-Cordillera%20Blanca-1f2937?style=for-the-badge)
 
-**Método:** a cada mes se le resta su promedio histórico para quitar las estaciones. Después aplicamos la prueba de Mann-Kendall con la corrección de Hamed-Rao por autocorrelación y calculamos la pendiente de Sen con su intervalo de confianza del 95 %.
+![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
+![Three.js](https://img.shields.io/badge/Three.js-3D%20game-000000?logo=threedotjs)
+![Data](https://img.shields.io/badge/data-Giovanni%20%C2%B7%20AppEEARS-0B3D91)
+![Method](https://img.shields.io/badge/method-Mann--Kendall%20%2B%20Sen-2a78d6)
+![Languages](https://img.shields.io/badge/game-EN%20%2F%20ES-16a34a)
+![Build](https://img.shields.io/badge/build%20step-none-lightgrey)
 
-## Cómo correrlo
+<img src="docs/img/juego.png" alt="Start screen of the Andean Climate Detective 3D game" width="820">
+
+[Summary](#project-summary) &nbsp;·&nbsp; [Challenge](#the-challenge) &nbsp;·&nbsp; [What we built](#what-we-built-so-far) &nbsp;·&nbsp; [Results](#what-we-found) &nbsp;·&nbsp; [Method](#method) &nbsp;·&nbsp; [Run it](#how-to-run-it) &nbsp;·&nbsp; [NASA data](#nasa-data-used) &nbsp;·&nbsp; [Limits](#limitations)
+
+</div>
+
+---
+
+## Project summary
+
+Andean Climate Detective turns NASA Earth observation data into a short 3D investigation that anyone can play. Players walk the upper Santa River valley (Cordillera Blanca, Ancash, Peru), predict whether each climate variable has risen, fallen or stayed flat, and then see what 25 to 45 years of NASA data and a formal statistical test say, with an honest level of certainty.
+
+The central message: **the upper Santa basin is warming clearly, and the water that sustains the river in the dry season is declining.** Just as important, the game shows what the data cannot prove.
+
+## The challenge
+
+This project answers the NASA Space Apps Challenge 2026 challenge [Be an Earth System Trend Detective](https://www.spaceappschallenge.org/2026/challenges/).
+
+| | |
+|---|---|
+| **Problem** | Farmers, communities and local authorities hear that "the climate is changing" and that "the glaciers are leaving", but have no simple way to check it with data for their own area, or to tell a real trend from normal year-to-year variation. |
+| **Our answer** | A browser game and a data explorer that convert satellite and model series into plain-language answers, each backed by a statistical test and a certainty level. |
+| **Who benefits** | Students and teachers, community leaders, water-user associations and anyone who needs a transparent first look at local trends. |
+
+<details>
+<summary><b>Benefits and impact</b></summary>
+
+- Makes trend analysis understandable without statistics training: predict, then compare with the data.
+- Teaches the difference between a trend, natural variability (El Niño) and a claim without enough evidence.
+- Reusable for any region: swap the Giovanni and AppEEARS files and rebuild.
+- Fully open: public NASA data, open-source libraries, no account needed to play.
+
+</details>
+
+---
+
+## What we built so far
+
+<div align="center">
+<img src="docs/img/stations_en.svg" alt="The six clue stations: temperature, rain, El Niño red herring, snow, groundwater and storm water" width="100%">
+</div>
+
+<br>
+
+| Stage | What we did | Where |
+|---|---|---|
+| **1. Data selection** | Chose five NASA products, and reviewed and discarded three that would have misled the analysis (see [What we can and cannot claim](#what-we-can-and-cannot-claim)). | `data/`, `descargas/` |
+| **2. Statistical pipeline** | Monthly anomalies, Mann-Kendall test with Hamed-Rao correction, Sen's slope with 95 % interval, certainty score from 1 to 5. | `analisis/`, `build_data.py` |
+| **3. 3D game** | Vanilla JavaScript and Three.js, no build step. Six stations, predictions, evidence reveal, snow-line time machine. | `web/` |
+| **4. Data explorer** | Month-by-month view of every series with zoom, date search, comparison and CSV download. | `web/datos.html` |
+| **5. El Niño red herring** | A sixth station shows that 2017, the rainiest year in the series, is not a trend: with data up to 2018 rainfall looked like it was rising, with the full series it falls. | `web/game.js` |
+| **6. Fact or myth?** | Five claims heard in the valley, each answered as fact, myth or *not enough evidence*, with the supporting number. | `web/game.js` |
+| **7. Bilingual interface** | Instant EN/ES switch for the game and the explorer, remembered between visits. | `web/i18n.js` |
+
+<details>
+<summary><b>The game, step by step</b></summary>
+
+1. Walk the valley with Inti, the river guardian, and visit the stations.
+2. At each one, predict: up, down or no change.
+3. See what the data says and how certain the result is.
+4. At the El Niño station, learn why one extreme year can fake a trend.
+5. Play a round of Fact or myth? with five local claims.
+6. Finish in the time machine: how far the snow line climbs with the measured warming.
+7. Open the data explorer to check any series yourself.
+
+Maximum score: 100 points per station, 100 for the final, 20 per myth.
+
+</details>
+
+### Workflow
+
+<div align="center">
+<img src="docs/img/pipeline.svg" alt="Workflow: Giovanni and AppEEARS, anomalies, Mann-Kendall, Sen's slope, game and explorer" width="900">
+</div>
+
+---
+
+## What we found
+
+![Annual average and Sen trend for the four main variables](docs/img/tendencias.png)
+
+| Variable | Source | Period | Before to now | Total change | Per decade | p | Verdict |
+|---|---|---|---|---|---|---|---|
+| Air temperature at 2 m | MERRA-2 | 1981-2025 | 8.9 to 10.1 °C | +1.2 °C | **+0.28 °C** | < 0.001 | Significant |
+| Groundwater (base flow) | GLDAS Noah 2.1 | 2000-2025 | 294 to 191 mm/yr | **-35 %** | -16 % | < 0.001 | Significant |
+| Rain | GPM IMERG v07 | 2006-2025 | 666 to 445 mm/yr | -33 % | -20 % | 0.018 | Significant, short series |
+| Dry-season snow, glacier edge | MODIS MOD10A2 | 2001-2025 | ~14 to ~3 % of time | -11 points | -4.4 points | 0.021 | Hint (one point) |
+| Surface runoff | GLDAS Noah 2.1 | 2000-2025 | 16 to 14 mm/yr | -12 % | -4.5 % | 0.48 | No clear trend |
+
+> The game shows the **total change** along the trend line over the whole period; the per-decade column is the Sen slope relative to the mean. Both come from the same test.
+
+<div align="center">
+<img src="docs/img/evidencia.svg" alt="Statistical evidence bars, minus log10 of p, for each variable, with the p equals 0.05 line" width="800">
+</div>
+
+### Snow: what the satellite sees
+
+![Dry-season snow from MODIS: high points always snow-covered and the glacier edge declining](docs/img/nieve_modis.png)
+
+We requested 6 points in the Cordillera Blanca from AppEEARS. Five are snow-covered almost all year and cannot show change. The only point at the **glacier edge** (CB5, -9.90, -77.19) went from snow in about 13 % of clear dry-season weeks (2001-2010) to about 6 % (2016-2025). Because it is a single point we present it as a **hint**, not proof.
+
+### What we can and cannot claim
+
+We gave as much weight to what we **cannot** say as to what we can.
+
+| Status | Claim |
+|---|---|
+| **Yes** | Temperature rises (+0.28 °C per decade, 45 years, p < 0.001). |
+| **Yes** | The groundwater feeding the river in the dry season declines (GLDAS 2.1, p < 0.001). |
+| **With caution** | Rain declines, but the series is only 20 years and El Niño weighs heavily. |
+| **Hint** | Glacier-edge snow shrinks. One point only; with monthly data the trend is not significant (p = 0.07). |
+| **Discarded** | GLDAS snow water equivalent: the model does not simulate glaciers and has an artificial jump in 2006. |
+| **Discarded** | Merging GLDAS 2.0 (1948-2014) with 2.1 (2000-present): in their overlap the anomalies do not match (r = 0.04), so merging would create a false jump. |
+| **Discarded** | MODIS land surface temperature (MOD11A2): no trend (p = 0.98), clear-sky only, and it mixes snow and rock within 1 km. |
+
+![GLDAS 2.0 and 2.1 groundwater anomalies over 2000-2014](docs/img/gldas_versiones.png)
+
+---
+
+## Method
+
+```mermaid
+flowchart LR
+    A["Monthly basin averages<br/>box -78 to -77 W, -10.2 to -8.1 S"]:::a --> B["Remove seasonality<br/>monthly anomalies"]:::b
+    B --> C["Mann-Kendall<br/>Hamed-Rao correction"]:::c
+    C --> D["Sen's slope<br/>95 % interval"]:::c
+    D --> E["Certainty 1 to 5<br/>from the p-value"]:::d
+    E --> F["Game and explorer"]:::e
+    classDef a fill:#0b3d91,stroke:#0b3d91,color:#fff
+    classDef b fill:#2a78d6,stroke:#2a78d6,color:#fff
+    classDef c fill:#0e8fb3,stroke:#0e8fb3,color:#fff
+    classDef d fill:#f59e0b,stroke:#f59e0b,color:#111
+    classDef e fill:#16a34a,stroke:#16a34a,color:#fff
+```
+
+1. **Basin-averaged monthly data** (box -78 to -77 °W, -10.2 to -8.1 °S) downloaded from NASA Giovanni as *Time Series, Area-Averaged*.
+2. **Seasonality removed:** each month's historical mean is subtracted (anomalies).
+3. **Mann-Kendall test with Hamed-Rao correction.** Monthly data are autocorrelated; without the correction p-values would be too optimistic.
+4. **Sen's slope** with a 95 % confidence interval, robust to extreme values.
+5. **Snow (MODIS):** cloud-free weeks only (`Maximum_Snow_Extent` 200 = snow, 25 = no snow; 50 = cloud, discarded). Indicator defined before looking at the data: percent of dry-season weeks (May to September) with snow, per year.
+6. **Certainty in the game:** the p-value maps to 1 to 5 points (p < 0.001 gives 5). When a variable is not significant, the game estimates how many more years of data would be needed to detect it (Weatherhead et al., 1998).
+
+Mann-Kendall counts how many pairs of observations rise and how many fall:
+
+$$S = \sum_{i<j} \operatorname{sgn}(x_j - x_i)$$
+
+and Sen's slope is the median of all pairwise slopes:
+
+$$\hat\beta = \operatorname{median}\left\{\frac{x_j - x_i}{j - i} : i < j\right\}$$
+
+---
+
+## How to run it
+
+<details open>
+<summary><b>Play the game (nothing to install except Python)</b></summary>
+
+Open a terminal in the project folder (on Windows: PowerShell) and run:
 
 ```bash
 python -m http.server 8765 --bind 127.0.0.1 -d web
 ```
 
-- Juego: http://127.0.0.1:8765
-- Explorador de datos: http://127.0.0.1:8765/datos.html
+| Page | Address |
+|---|---|
+| Game | http://127.0.0.1:8765 (EN/ES button at top right; or add `?lang=en` / `?lang=es`) |
+| Data explorer | http://127.0.0.1:8765/datos.html |
 
-No necesita internet: Three.js, las texturas, el cielo y el personaje están dentro de `web/`. Solo las fuentes tipográficas se cargan de Google Fonts.
+Three.js, textures, sky and character are bundled in `web/`, so it works offline. Only the typefaces load from Google Fonts. Press `Ctrl+C` in the terminal to stop the server.
 
-## Actualizar los datos
+<img src="docs/img/explorador.png" alt="Data explorer with the annual temperature series and its trend" width="820">
 
-1. En [NASA Giovanni](https://giovanni.gsfc.nasa.gov/giovanni/) elige una variable mensual y dibuja la zona de estudio.
-2. Usa *Time Series, Area-Averaged* y descarga el CSV en `data/`.
-3. Regenera los datos del juego:
+</details>
+
+<details>
+<summary><b>Reproduce the analysis</b></summary>
 
 ```bash
 pip install -r requirements.txt
-python build_data.py      # genera web/data.js
+
+python build_data.py                                     # data/ -> web/data.js (what the game uses)
+python analisis/make_figures.py                          # figures in this README
+python analisis/giovanni_trends.py data/giovanni --out docs/resultados/giovanni
+python analisis/appeears_trends.py data/appeears --out docs/resultados/appeears
 ```
 
-## Estructura
+Full tables are in [`docs/resultados/`](docs/resultados/).
 
-| Ruta | Qué es |
+</details>
+
+<details>
+<summary><b>Use it for another region</b></summary>
+
+1. In [NASA Giovanni](https://giovanni.gsfc.nasa.gov/giovanni/) draw your area and download these monthly variables as *Time Series, Area-Averaged*: `M2TMNXSLV` T2M, `GPM_3IMERGM` precipitation, `GLDAS_NOAH025_M 2.1` Qsb_acc and Qs_acc.
+2. Save the CSVs in `data/giovanni/`.
+3. For snow, create a *Point Sample* in [NASA AppEEARS](https://appeears.earthdatacloud.nasa.gov/) with `MOD10A2.061` (`Maximum_Snow_Extent`) and save `*-results.csv` in `data/appeears/`. Change `SNOW_POINT` in `build_data.py` to a point at your glacier edge.
+4. Run `python build_data.py` and the game uses your data.
+
+</details>
+
+<details>
+<summary><b>Architecture and folder structure</b></summary>
+
+```mermaid
+flowchart TD
+    subgraph Input
+        G["data/giovanni<br/>4 monthly series"]
+        M["data/appeears<br/>6 MODIS points"]
+    end
+    subgraph Analysis
+        T["analisis/trend_analysis.py<br/>anomalies, Mann-Kendall, Sen"]
+        B["build_data.py"]
+    end
+    subgraph Output
+        D["web/data.js"]
+        J["web/index.html<br/>3D game"]
+        E["web/datos.html<br/>explorer"]
+        R["docs/resultados<br/>tables and plots"]
+    end
+    G --> B
+    M --> B
+    T --> B
+    B --> D
+    D --> J
+    D --> E
+    T --> R
+```
+
+```
+├── web/                    3D game and data explorer (HTML + JS + Three.js, no build)
+│   ├── index.html, game.js     game: valley, Inti, stations, clues, fact or myth, finale
+│   ├── i18n.js                 Spanish and English texts (game and explorer)
+│   ├── datos.html, datos.js    explorer: zoom, search, table, CSV
+│   └── data.js                 generated by build_data.py (do not edit by hand)
+├── build_data.py           Turns data/ into web/data.js with the statistics
+├── app.py                  Earlier Streamlit prototype
+├── analisis/
+│   ├── trend_analysis.py       anomalies, Hamed-Rao Mann-Kendall, Sen (core)
+│   ├── giovanni_trends.py      reads Giovanni CSVs, converts units, tables and plots
+│   ├── appeears_trends.py      MODIS snow and surface temperature per point
+│   └── make_figures.py         README figures
+├── descargas/
+│   ├── power_download.py       NASA POWER point series (no key)
+│   └── merra2_download.py      MERRA-2 subset with earthaccess (Earthdata Login)
+├── data/
+│   ├── giovanni/               4 series used in the game
+│   ├── giovanni_extra/         reviewed and discarded series (TRMM, GLDAS 2.0, SWE)
+│   └── appeears/               6 MODIS points in the Cordillera Blanca
+└── docs/
+    ├── img/                    figures, diagrams and screenshots
+    └── resultados/             trend tables (CSV) and per-variable plots
+```
+
+</details>
+
+---
+
+## NASA data used
+
+| Dataset | Product | Resolution | Access | DOI |
+|---|---|---|---|---|
+| Air temperature at 2 m | MERRA-2 `M2TMNXSLV` v5.12.4 | ~50 km, monthly | GES DISC, Giovanni | [10.5067/AP1B0BA5PD2K](https://doi.org/10.5067/AP1B0BA5PD2K) |
+| Precipitation | GPM IMERG Final `GPM_3IMERGM` v07 | 0.1°, monthly | GES DISC, Giovanni | [10.5067/GPM/IMERG/3B-MONTH/07](https://doi.org/10.5067/GPM/IMERG/3B-MONTH/07) |
+| Subsurface and surface runoff | GLDAS Noah `GLDAS_NOAH025_M` v2.1 | 0.25°, monthly | GES DISC, Giovanni | [10.5067/SXAVCZFAQLNO](https://doi.org/10.5067/SXAVCZFAQLNO) |
+| Snow cover | MODIS Terra `MOD10A2` v6.1 | 500 m, 8-day | NSIDC DAAC, AppEEARS | [10.5067/MODIS/MOD10A2.061](https://doi.org/10.5067/MODIS/MOD10A2.061) |
+| Land surface temperature | MODIS Terra `MOD11A2` v6.1 | 1 km, 8-day | LP DAAC, AppEEARS | [10.5067/MODIS/MOD11A2.061](https://doi.org/10.5067/MODIS/MOD11A2.061) |
+
+**Tools and software:** Python, pandas, SciPy, pyMannKendall, Matplotlib, Three.js, vanilla JavaScript (ES modules), NASA Giovanni, NASA AppEEARS.
+
+## Limitations
+
+- MERRA-2 and GLDAS are **models fed with observations**, not direct measurements. GLDAS does not simulate glaciers.
+- Cells of 25 to 50 km mix snow peaks, valleys and gullies of the basin.
+- The rain series is short (2006-2025) and El Niño weighs heavily on it.
+- Snow comes from **a single point**. Confirming it needs more points at the glacier edge (4,800-5,200 m) or an area-based analysis.
+- The snow line in the game is illustrative: about 154 m higher per °C, from the typical 6.5 °C/km lapse rate.
+
+## Next steps
+
+- [ ] Request 15 to 20 MODIS points at the glacier edge and add the Aqua satellite (`MYD10A2`) to confirm the snow trend.
+- [ ] Validate temperature and rain with independent sources (ERA5, CHIRPS) in the KNMI Climate Explorer.
+- [ ] Compare with measured Santa River discharge (ANA stations) and INAIGEM glacier inventories.
+- [ ] Let users draw their own area and download data straight from the NASA APIs.
+
+## Team
+
+| Name | Role |
 |---|---|
-| `web/index.html`, `web/game.js` | Juego 3D (Three.js): valle, Inti, estaciones, pistas y final |
-| `web/datos.html`, `web/datos.js` | Explorador de datos: zoom, búsqueda, comparación, tabla y descarga CSV |
-| `web/icons.js` | Íconos SVG propios |
-| `build_data.py` | Convierte los CSV de Giovanni en `web/data.js` |
-| `trend_analysis.py`, `giovanni_trends.py` | Análisis estadístico (anomalías, Mann-Kendall Hamed-Rao, Sen) |
-| `data/` | Series originales descargadas de Giovanni |
-| `app.py` | Prototipo anterior en Streamlit |
+| _Add team member_ | _Role_ |
 
-## Limitaciones
+## References
 
-- MERRA-2 y GLDAS son modelos alimentados con observaciones, no mediciones directas. GLDAS no simula glaciares.
-- Las celdas son de 25 a 60 km, así que mezclan nevados, valles y quebradas.
-- La serie de lluvia es corta, y El Niño pesa mucho en ella.
-- La línea de nieve del juego es ilustrativa: unos 150 m más arriba por cada °C.
+- Hamed, K. H. and Rao, A. R. (1998). A modified Mann-Kendall trend test for autocorrelated data. *Journal of Hydrology*, 204.
+- Sen, P. K. (1968). Estimates of the regression coefficient based on Kendall's tau. *Journal of the American Statistical Association*, 63.
+- Weatherhead, E. C. et al. (1998). Factors affecting the detection of trends. *Journal of Geophysical Research*, 103.
 
-## Créditos
+## Acknowledgments
 
-- **Datos:** NASA GES DISC (Giovanni), con MERRA-2, GPM IMERG y GLDAS.
-- **Texturas y cielo panorámico:** [Poly Haven](https://polyhaven.com) (CC0).
-- **Motor 3D:** [Three.js](https://threejs.org) (MIT).
-- **Personaje:** modelo *Xbot* de los ejemplos de Three.js, derivado de Mixamo. Revisar su licencia antes de un uso comercial.
+- 3D game based on [detective-clima-andino](https://github.com/AaronCoorahua/detective-clima-andino).
+- Data from NASA GES DISC, NASA LP DAAC and NASA NSIDC DAAC, via Giovanni and AppEEARS.
+- Libraries: [Three.js](https://threejs.org/), [pyMannKendall](https://github.com/mmhs013/pyMannKendall), SciPy, pandas, Matplotlib.
+- Created for the NASA Space Apps Challenge 2026. NASA does not endorse this project. Space Apps is an international hackathon organized by NASA; the project uses NASA open data under its public data policy.
+
+<div align="center"><sub>Made for NASA Space Apps Challenge 2026 &nbsp;·&nbsp; Team Andean Climate Detective</sub></div>

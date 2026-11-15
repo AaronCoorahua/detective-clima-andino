@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="Andean Climate Detective">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b1426"/><stop offset=".55" stop-color="#0b3d91"/><stop offset="1" stop-color="#2a78d6"/></linearGradient>
+    <linearGradient id="far" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b8bd6" stop-opacity=".55"/><stop offset="1" stop-color="#0b3d91" stop-opacity=".2"/></linearGradient>
+    <linearGradient id="near" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16356b"/><stop offset="1" stop-color="#08152e"/></linearGradient>
+    <linearGradient id="line" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7dd3fc"/><stop offset="1" stop-color="#fbbf24"/></linearGradient>
+  </defs>
+  <rect width="1200" height="320" rx="22" fill="url(#sky)"/>
+  <g opacity=".9" fill="#fff">
+    <circle cx="90" cy="46" r="1.6"/><circle cx="210" cy="90" r="1.2"/><circle cx="330" cy="38" r="1.8"/><circle cx="470" cy="70" r="1.2"/>
+    <circle cx="640" cy="34" r="1.5"/><circle cx="790" cy="80" r="1.3"/><circle cx="905" cy="40" r="1.8"/><circle cx="1010" cy="96" r="1.2"/><circle cx="1130" cy="52" r="1.6"/>
+  </g>
+  <polygon points="560,320 700,150 770,215 860,110 960,230 1040,160 1200,300 1200,320" fill="url(#far)"/>
+  <polygon points="700,150 724,184 708,178 690,196" fill="#eaf4ff" opacity=".85"/>
+  <polygon points="860,110 892,160 872,152 850,176 838,150" fill="#eaf4ff" opacity=".9"/>
+  <polygon points="1040,160 1062,194 1046,188 1030,204" fill="#eaf4ff" opacity=".8"/>
+  <polygon points="640,320 780,205 850,262 930,190 1040,285 1110,240 1200,320" fill="url(#near)"/>
+  <path d="M0 292 C 160 268, 300 306, 470 284 S 780 262, 1200 292 L1200 320 L0 320 Z" fill="#08152e"/>
+  <path d="M60 296 C 200 282, 330 300, 480 288" fill="none" stroke="url(#line)" stroke-width="3" stroke-linecap="round" stroke-dasharray="2 9"/>
+  <text x="60" y="92" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="3.2" fill="#9cc9ff">NASA SPACE APPS CHALLENGE 2026  /  EARTH SYSTEM TREND DETECTIVE</text>
+  <text x="58" y="168" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="64" font-weight="800" fill="#ffffff" letter-spacing="-1">Andean Climate Detective</text>
+  <rect x="60" y="188" width="150" height="5" rx="2.5" fill="url(#line)"/>
+  <text x="60" y="232" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="22" fill="#d6e6ff">Is the water of the Cordillera Blanca really changing? We checked it with NASA open data.</text>
+</svg>
