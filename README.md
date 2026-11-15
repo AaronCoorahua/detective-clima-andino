@@ -338,7 +338,6 @@ flowchart TD
 - [ ] Request 15 to 20 MODIS points at the glacier edge and add the Aqua satellite (`MYD10A2`) to confirm the snow trend.
 - [ ] Validate temperature and rain with independent sources (ERA5, CHIRPS) in the KNMI Climate Explorer.
 - [ ] Compare with measured Santa River discharge (ANA stations) and INAIGEM glacier inventories.
-- [x] Let players load their own area (Your zone, from Giovanni CSVs).
 - [ ] Download the data straight from the NASA APIs inside the game, without going through Giovanni.
 
 ## Team
