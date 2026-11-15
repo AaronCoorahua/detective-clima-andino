@@ -54,6 +54,7 @@ export const STR = {
     title_h1: "Detective del<br>Clima Andino",
     title_p: "Recorre el valle del río Santa y descubre, con datos de la NASA, qué le está pasando a su agua.",
     start: "Empezar la investigación",
+    edu_btn: "Soy docente o educador: solo quiero ver los datos",
     loading: (p) => `Preparando el valle… ${p.pct}%`,
     data_btn: "Explorar los datos", sci_btn: "Cómo lo sabemos", snd_btn: "Sonido",
     lang_code: "EN", lang_title: "Switch to English",
@@ -74,6 +75,8 @@ export const STR = {
     all_clues: "¡Lo lograste, detective! Ya tienes todas las pistas.",
     fly_over: "Vamos a mirar el valle desde arriba para cerrar el caso.",
     close: "Cerrar",
+    qu_pending: "Nombre en quechua pendiente de confirmar con hablantes",
+    qu_note: "* Nombres en quechua por confirmar con hablantes.",
     clue_kicker: (p) => `Pista ${p.i} de ${p.n} · ${p.station}`,
     ask_q: (p) => `Desde ${p.start}, ¿qué crees que pasó con <b>${p.noun}</b>?`,
     opt_up: "Subió", opt_down: "Bajó", opt_flat: "Igual",
@@ -118,6 +121,17 @@ export const STR = {
     f_points: (p) => `${p.s} de ${p.m} puntos`,
     f_time: "Máquina del tiempo", f_year: "Año",
     f_info: (p) => `<b style="color:#fff">${p.dT}&nbsp;°C</b> · la nieve empieza <b style="color:#fff">${p.m}&nbsp;m</b> más arriba <span class="lostkey"></span> nieve perdida`,
+    f_season: "Época del año", f_wet: "Época de lluvias", f_dry: "Época seca",
+    f_river: (p) => `El río con el agua subterránea de <b style="color:#fff">${p.yr}</b>: <b style="color:#fff">${p.g}&nbsp;mm/año</b>`,
+    f_river_nodata: (p) => `Sin datos de agua subterránea antes de ${p.y}: el río se muestra con el nivel de ${p.y}.`,
+    f_sea_dry: (p) => `Mayo–septiembre: el agua subterránea aporta <b style="color:#fff">${p.m}&nbsp;mm/mes</b>, frente a ${p.m2} en diciembre–marzo. Entre los primeros y los últimos 5 años bajó <b style="color:#fff">${p.c}&nbsp;%</b> (${p.c2}&nbsp;% en la época de lluvias). Como ya hay poca agua, queda menos margen. La lluvia de la época seca bajó ${p.rc}&nbsp;% (${p.rc2}&nbsp;% en lluvias), con pocos años de datos.`,
+    f_sea_wet: (p) => `Diciembre–marzo: el agua subterránea aporta <b style="color:#fff">${p.m}&nbsp;mm/mes</b>, frente a ${p.m2} en mayo–septiembre. Entre los primeros y los últimos 5 años bajó <b style="color:#fff">${p.c}&nbsp;%</b> (${p.c2}&nbsp;% en la época seca). Toca el botón de época seca para ver el río con menos agua.`,
+    card_btn: "Descargar mi tarjeta", card_kicker: "NASA SPACE APPS 2026  ·  TREND DETECTIVE", card_rank_label: "Mi rango de detective",
+    card_findings: "MIS 3 HALLAZGOS", card_cta: "¿Y tú? Descubre qué pasa con el agua de Áncash.",
+    card_foot: "Datos NASA: MERRA-2, GPM IMERG, GLDAS, MODIS · Mann-Kendall + pendiente de Sen",
+    aud_title: "Sonido", aud_master: "Volumen general", aud_amb: "Ambiente", aud_sfx: "Efectos", aud_mode: "Ambiente", aud_nature: "Naturaleza", aud_wind: "Solo viento suave", aud_off: "Sin ambiente", aud_mute: "Silenciar todo", aud_unmute: "Activar sonido",
+    zone_data: "Datos de tu zona", zone_back: "Volver a la cuenca del Santa",
+    lab_btn: "Laboratorio", f_lab: "Laboratorio: trampas, imágenes y sonido",
     f_data: "Ver datos", f_sci: "La ciencia", f_again: "Jugar de nuevo",
     // ciencia
     s_title: "Cómo lo sabemos", s_data: "Los datos",
@@ -170,6 +184,7 @@ export const STR = {
     title_h1: "Andean Climate<br>Detective",
     title_p: "Walk the Santa River valley and find out, with NASA data, what is happening to its water.",
     start: "Start the investigation",
+    edu_btn: "I am a teacher or educator: just show me the data",
     loading: (p) => `Preparing the valley… ${p.pct}%`,
     data_btn: "Explore the data", sci_btn: "How we know", snd_btn: "Sound",
     lang_code: "ES", lang_title: "Cambiar a español",
@@ -190,6 +205,8 @@ export const STR = {
     all_clues: "You did it, detective! You have all the clues.",
     fly_over: "Let's look at the valley from above to close the case.",
     close: "Close",
+    qu_pending: "Quechua name pending confirmation by speakers",
+    qu_note: "* Quechua names pending confirmation by speakers.",
     clue_kicker: (p) => `Clue ${p.i} of ${p.n} · ${p.station}`,
     ask_q: (p) => `Since ${p.start}, what do you think happened to <b>${p.noun}</b>?`,
     opt_up: "Went up", opt_down: "Went down", opt_flat: "Same",
@@ -231,6 +248,17 @@ export const STR = {
     f_points: (p) => `${p.s} of ${p.m} points`,
     f_time: "Time machine", f_year: "Year",
     f_info: (p) => `<b style="color:#fff">${p.dT}&nbsp;°C</b> · snow now starts <b style="color:#fff">${p.m}&nbsp;m</b> higher <span class="lostkey"></span> lost snow`,
+    f_season: "Season", f_wet: "Wet season", f_dry: "Dry season",
+    f_river: (p) => `The river with the groundwater of <b style="color:#fff">${p.yr}</b>: <b style="color:#fff">${p.g}&nbsp;mm/yr</b>`,
+    f_river_nodata: (p) => `No groundwater data before ${p.y}: the river is shown at its ${p.y} level.`,
+    f_sea_dry: (p) => `May–September: groundwater supplies <b style="color:#fff">${p.m}&nbsp;mm/month</b>, versus ${p.m2} in December–March. Between the first and last 5 years it fell <b style="color:#fff">${p.c}&nbsp;%</b> (${p.c2}&nbsp;% in the wet season). With so little water to begin with, there is less margin. Dry-season rain fell ${p.rc}&nbsp;% (${p.rc2}&nbsp;% in the wet season), with few years of data.`,
+    f_sea_wet: (p) => `December–March: groundwater supplies <b style="color:#fff">${p.m}&nbsp;mm/month</b>, versus ${p.m2} in May–September. Between the first and last 5 years it fell <b style="color:#fff">${p.c}&nbsp;%</b> (${p.c2}&nbsp;% in the dry season). Tap the dry season button to see the river with less water.`,
+    card_btn: "Download my card", card_kicker: "NASA SPACE APPS 2026  ·  TREND DETECTIVE", card_rank_label: "My detective rank",
+    card_findings: "MY 3 FINDINGS", card_cta: "And you? Find out what is happening to the water in Ancash.",
+    card_foot: "NASA data: MERRA-2, GPM IMERG, GLDAS, MODIS · Mann-Kendall + Sen's slope",
+    aud_title: "Sound", aud_master: "Master volume", aud_amb: "Ambience", aud_sfx: "Effects", aud_mode: "Ambience", aud_nature: "Nature", aud_wind: "Soft wind only", aud_off: "No ambience", aud_mute: "Mute all", aud_unmute: "Turn sound on",
+    zone_data: "Your area data", zone_back: "Back to the Santa basin",
+    lab_btn: "Lab", f_lab: "Lab: traps, imagery and sound",
     f_data: "View data", f_sci: "The science", f_again: "Play again",
     s_title: "How we know", s_data: "The data",
     s_each: (p) => `<b style="color:#fff">${p.name}</b>: ${p.source}, ${p.start}–${p.end}, monthly average over the upper Santa basin.`,
@@ -277,8 +305,42 @@ export const STR = {
   },
 };
 
+
+// Textos genéricos que reemplazan a los del Santa cuando el usuario carga los datos de su propia zona (window.ZONE).
+const ZSTR = {
+  es: {
+    title_p: "Recorre el valle y descubre, con datos de la NASA, qué le está pasando al agua de tu zona.",
+    intro: (p) => [
+      "¡Hola, detective! Soy Inti, guardián del río.",
+      "Hoy investigamos tu zona con los datos que cargaste desde NASA Giovanni.",
+      "La gente dice que el clima y el agua ya no son los mismos. ¿Será cierto o solo fueron años malos?",
+      `La NASA mide tu zona desde el espacio. Dejó ${p.n} pistas a lo largo del río.`,
+      "En cada estación, primero apuesta qué pasó. Luego mira lo que dicen los datos.",
+    ],
+    f_p: "Revisa en «Cómo lo sabemos» qué tan firme es cada resultado antes de sacar conclusiones.",
+    card_cta: "¿Y tú? Descubre qué pasa con el agua de tu zona.",
+    s_each: (p) => `<b style="color:#fff">${p.name}</b>: ${p.source}, ${p.start}–${p.end}, promedio mensual sobre la zona que descargaste de Giovanni.`,
+    d_foot: (p) => `Fuente: ${p.source}, promedio mensual sobre la zona cargada por el usuario, descargado de NASA GES DISC Giovanni. Tendencia: Mann-Kendall con corrección de Hamed-Rao y pendiente de Sen sobre las anomalías mensuales.`,
+  },
+  en: {
+    title_p: "Walk the valley and find out, with NASA data, what is happening to the water in your area.",
+    intro: (p) => [
+      "Hello, detective! I'm Inti, guardian of the river.",
+      "Today we investigate your area with the data you loaded from NASA Giovanni.",
+      "People say the climate and the water are no longer the same. Is it true, or were they just bad years?",
+      `NASA measures your area from space. It left ${p.n} clues along the river.`,
+      "At each station, first bet on what happened. Then see what the data say.",
+    ],
+    f_p: "Check “How we know” to see how firm each result is before drawing conclusions.",
+    card_cta: "And you? Find out what is happening to the water in your area.",
+    s_each: (p) => `<b style="color:#fff">${p.name}</b>: ${p.source}, ${p.start}–${p.end}, monthly average over the area you downloaded from Giovanni.`,
+    d_foot: (p) => `Source: ${p.source}, monthly average over the user-loaded area, downloaded from NASA GES DISC Giovanni. Trend: Mann-Kendall with Hamed-Rao correction and Sen's slope on monthly anomalies.`,
+  },
+};
+const inZone = () => typeof window !== "undefined" && !!window.ZONE;
+
 export function t(key, p) {
-  const v = STR[lang][key] ?? STR.es[key] ?? key;
+  const v = (inZone() ? ZSTR[lang][key] : undefined) ?? STR[lang][key] ?? STR.es[key] ?? key;
   return typeof v === "function" ? v(p || {}) : v;
 }
 

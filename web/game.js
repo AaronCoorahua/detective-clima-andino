@@ -1,6 +1,9 @@
 import * as THREE from "./vendor/three.module.js";
 import { icon, glyph, avatar, COLORS } from "./icons.js";
-import { t, vt, locale, toggleLang, onLang, applyStatic } from "./i18n.js";
+import { t, vt, locale, toggleLang, onLang, applyStatic, getLang, unitT } from "./i18n.js";
+import { initLab, openLab } from "./lab.js";
+import { persona, quechua } from "./personas.js";
+import { makeCard } from "./card.js";
 import { GLTFLoader } from "./vendor/addons/loaders/GLTFLoader.js";
 import { mergeGeometries, mergeVertices } from "./vendor/addons/utils/BufferGeometryUtils.js";
 
@@ -178,6 +181,7 @@ scene.add(terrain);
 const noiseCache = new Float32Array(pos.count);
 for (let i = 0; i < pos.count; i++) noiseCache[i] = fbm(pos.getX(i) * 0.08 + 3, pos.getZ(i) * 0.08);
 let snowAlt = BASE_SNOW;
+let dryness = 0;   // 0 = época de lluvias, 1 = época seca (pasto amarillento)
 
 function paintTerrain() {
   const nrm = tGeo.attributes.normal;
@@ -187,6 +191,7 @@ function paintTerrain() {
     const dryT = smooth(3500, 4150, alt + (n - 0.5) * 300);
     let g = 1 - dryT, d = dryT, r = Math.max(smooth(4300, 4800, alt), smooth(0.36, 0.6, steep)), s = 0;
     g *= 1 - r; d *= 1 - r;
+    { const gs = g * dryness; g -= gs; d += gs; }
     if (ad < 5 && y < WATER(z) + 1.0) { g = 0; d = 0.45; r = 0.55; }          // orilla pedregosa
     let tr = 1 + (n - 0.5) * 0.28, tg = tr, tb = tr;
     const line = snowAlt + (n - 0.5) * 260, base = BASE_SNOW + (n - 0.5) * 260;
@@ -202,6 +207,7 @@ function paintTerrain() {
 paintTerrain();
 
 // ---------- río (refleja el cielo) ----------
+let riverMesh = null, riverParams = null;
 const waterTex = (() => {
   const c = document.createElement("canvas"); c.width = 64; c.height = 256;
   const g = c.getContext("2d");
@@ -225,10 +231,22 @@ const waterTex = (() => {
   g.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
   g.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
   g.setIndex(idx); g.computeVertexNormals();
-  const water = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: waterTex, color: "#b9dfe6", roughness: 0.06, metalness: 0.1,
+  riverParams = { z0, z1, seg, half };
+  const water = riverMesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: waterTex, color: "#b9dfe6", roughness: 0.06, metalness: 0.1,
     transparent: true, opacity: 0.9, envMapIntensity: 1.3 }));
   water.receiveShadow = true;
   scene.add(water);
+}
+
+// El río puede ensancharse o secarse (máquina del tiempo y época seca/lluvias)
+function setRiver(wf, drop) {
+  if (!riverMesh) return;
+  const p = riverMesh.geometry.attributes.position, { z0, z1, seg, half } = riverParams;
+  for (let k = 0; k <= seg; k++) {
+    const z = z0 + ((z1 - z0) * k) / seg, x = riverX(z), y = WATER(z) - drop, h = half * wf;
+    p.setXYZ(k * 2, x - h, y, z); p.setXYZ(k * 2 + 1, x + h, y, z);
+  }
+  p.needsUpdate = true; riverMesh.geometry.computeBoundingSphere();
 }
 
 // ---------- vegetación, rocas y pueblo ----------
@@ -492,7 +510,7 @@ function ninoInfo() {
   const low = a.filter((q) => q[0] > pk[0]).reduce((x, y) => (y[1] < x[1] ? y : x));
   return { a, win, w, f1, f2, peak: pk[0], mm: pk[1], pct: (pk[1] / mean - 1) * 100, first: a[0][0], last: a[a.length - 1][0], low: low[1], lowYear: low[0] };
 }
-const NINO = ninoInfo();
+const NINO = window.ZONE ? null : ninoInfo();   // la estación de El Niño es específica de la cuenca del Santa
 const ELNINO = NINO ? { id: "elnino", kind: "elnino", name: "El Niño", station: "Estación del Niño", direction: "down", start: NINO.first, end: NINO.last, certainty: 3 } : null;
 const ENTRIES = [];
 VARS.forEach((v) => { ENTRIES.push(v); if (ELNINO && v.id === "rain") ENTRIES.push(ELNINO); });
@@ -601,6 +619,64 @@ ENTRIES.forEach((v, i) => {
   stations.push({ v, i, group, prop, ring, beam, color, pos: new THREE.Vector3(x, y, z), stand: new THREE.Vector2(sx, sz), solved: false, guess: null });
 });
 
+
+// Personajes locales en 3D (figuras de pocos polígonos junto a cada estación). No aparecen con datos de otra zona.
+const FIGS = [];
+const FIG_LOOK = {   // sombrero, vestido, poncho/chal, pelo
+  temp: { hat: "#7c3a2a", body: "#fb923c", top: "#7f1d1d", skirt: true, hair: "#1b1210", brim: 0.5 },
+  rain: { hat: "#a07a4b", body: "#6b4f3a", top: "#38bdf8", skirt: false, hair: "#2a2018", brim: 0.7 },
+  elnino: { hat: null, body: "#334155", top: "#fbbf24", skirt: false, hair: "#1b1a18", brim: 0 },
+  snow: { hat: "#1e3a8a", body: "#1d4ed8", top: "#93c5fd", skirt: false, hair: "#2a2018", brim: 0.35 },
+  ground: { hat: "#e5e7eb", body: "#be185d", top: "#2dd4bf", skirt: true, hair: "#14110f", brim: 0.6 },
+};
+function buildFigure(id) {
+  const L = FIG_LOOK[id] || FIG_LOOK.temp, g = new THREE.Group();
+  const M = (c) => new THREE.MeshStandardMaterial({ color: c, flatShading: true, roughness: 0.85 });
+  const skin = M("#c68e63");
+  const legs = L.skirt
+    ? new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.78, 1.0, 10), M(L.body))
+    : new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.4, 1.0, 8), M(L.body));
+  legs.position.y = 0.5;
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.46, 0.8, 10), M(L.top)); torso.position.y = 1.4;
+  const shawl = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.55, 10), M(L.top)); shawl.position.y = 1.65;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 10), skin); head.position.y = 2.1;
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), M(L.hair)); hair.position.y = 2.14; hair.rotation.x = -0.25;
+  const armG = new THREE.CylinderGeometry(0.1, 0.1, 0.8, 6);
+  const armL = new THREE.Mesh(armG, M(L.top)), armR = new THREE.Mesh(armG, M(L.top));
+  armL.position.set(-0.5, 1.45, 0); armR.position.set(0.5, 1.45, 0);
+  armR.geometry = armG;
+  g.add(legs, torso, shawl, head, hair, armL, armR);
+  if (L.hat) {
+    const hat = new THREE.Group();
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.3 + L.brim, 0.3 + L.brim, 0.05, 14), M(L.hat));
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.3, 0.3, 12), M(L.hat)); crown.position.y = 0.17;
+    hat.add(brim, crown); hat.position.y = 2.33; g.add(hat);
+  }
+  g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  g.userData = { armR, armL, head };
+  return g;
+}
+stations.forEach((s) => {
+  if (!persona(s.v.id)) return;
+  const f = buildFigure(s.v.id);
+  const dx = s.stand.x - s.pos.x, dz = s.stand.y - s.pos.z, d = Math.hypot(dx, dz) || 1;
+  const fx = s.pos.x + (dx / d) * 4.6 + (dz / d) * 1.6, fz = s.pos.z + (dz / d) * 4.6 - (dx / d) * 1.6;
+  f.position.set(fx, terrainH(fx, fz), fz);
+  f.rotation.y = Math.atan2(s.stand.x - fx, s.stand.y - fz);   // mira hacia donde se para el jugador
+  f.scale.setScalar(1.05);
+  scene.add(f); FIGS.push({ f, s, ph: Math.random() * 6 });
+});
+function animFigures(t) {
+  for (const { f, s, ph } of FIGS) {
+    const near = Math.hypot(player.x - f.position.x, player.z - f.position.z) < 14;
+    f.userData.armR.rotation.z = near ? -2.2 + Math.sin(t * 5 + ph) * 0.35 : -0.15 + Math.sin(t * 1.2 + ph) * 0.04;   // saluda si estás cerca
+    f.userData.armR.position.y = near ? 1.85 : 1.45;
+    f.userData.armR.position.x = near ? 0.75 : 0.5;
+    f.userData.head.rotation.y = Math.sin(t * 0.8 + ph) * 0.25;
+    f.position.y = terrainH(f.position.x, f.position.z) + (s.solved ? Math.abs(Math.sin(t * 3 + ph)) * 0.06 : 0);
+  }
+}
+
 const KEEP_CLEAR = [[riverX(176) + 8, 176, 22], [inti.position.x, inti.position.z, 16], ...HOUSES.map((h) => [h.position.x, h.position.z, 7]),
   ...stations.map((s) => [s.pos.x, s.pos.z, 16]), ...stations.map((s) => [s.stand.x, s.stand.y, 12])];
 scatter();
@@ -614,7 +690,6 @@ const keys = new Set();
 let mode = "title";           // title | cine | dialog | explore | clue | finale
 let auto = null;              // caminata automática hacia una estación
 let cine = null;              // vuelo de cámara
-let soundOn = true;
 
 function placeCamera(dt, moving) {
   const ground = terrainH(player.x, player.z);
@@ -709,10 +784,17 @@ let score = 0;
 const MAX = 100 * stations.length + 100 + MYTH_PTS * MYTHS.length;
 
 $("titleLogo").innerHTML = icon("mountain", COLORS.sky, 88);
+if (window.ZONE) {
+  const zb = document.createElement("div"); zb.className = "zonebadge";
+  const draw = () => { zb.innerHTML = `<b>${t("zone_data")}</b>${window.ZONE.name ? `: ${window.ZONE.name.replace(/[<>&]/g, "")}` : ""} <button type="button" id="zoneBack">${t("zone_back")}</button>`;
+    zb.querySelector("#zoneBack").onclick = () => { try { localStorage.removeItem("dca-zone"); } catch {} location.reload(); }; };
+  draw(); onLang(draw); document.querySelector("#title p").after(zb);
+}
 $("startGly").innerHTML = glyph("go", 22);
 $("brandIco").innerHTML = icon("search", COLORS.sky, 34);
 $("scoreIco").innerHTML = icon("star", COLORS.star, 34);
 $("sciBtn").innerHTML = glyph("science", 24);
+$("labBtn").innerHTML = glyph("search", 24);
 $("dataBtn").innerHTML = glyph("chart", 24);
 $("sndBtn").innerHTML = glyph("sound", 24);
 $("nextGly").innerHTML = glyph("go", 20);
@@ -721,7 +803,8 @@ $("dlgMore").innerHTML = glyph("go", 18);
 $("tracker").innerHTML = stations.map((s) => `<span class="slot" data-i="${s.i}" title="${vt(s.v, "name")}">${icon(s.v.id, COLORS[s.v.id], 34)}</span>`).join("");
 
 const tagLayer = $("tags");
-const tagHTML = (s) => `${icon(s.v.id, COLORS[s.v.id], 40)}<div><div class="t">${vt(s.v, "station")}</div><div class="s">${t(s.solved ? "tag_done" : "tag_todo", { n: s.i + 1 })}</div></div>`;
+const quechuaTag = (id) => { const q = quechua(id); return q ? ` <span class="qu">${q.word}</span>` : ""; };
+const tagHTML = (s) => `${icon(s.v.id, COLORS[s.v.id], 40)}<div><div class="t">${vt(s.v, "station")}${quechuaTag(s.v.id)}</div><div class="s">${t(s.solved ? "tag_done" : "tag_todo", { n: s.i + 1 })}</div></div>`;
 const tags = stations.map((s) => {
   const el = document.createElement("div");
   el.className = "tag glass";
@@ -912,11 +995,24 @@ function closePanel() {
   }
 }
 
+function quechuaLine(id) {
+  const q = quechua(id); if (!q) return "";
+  return `<div class="quline"><b>${q.word}</b> <span>${q.gloss}</span>${q.pending ? `<em title="${t("qu_pending")}">*</em>` : ""}</div>`;
+}
+function personaCard(id) {
+  const p = persona(id); if (!p) return "";
+  return `<div class="persona"><div class="pav" style="background:${p.color}">${p.initials}</div>
+    <div><div class="pwho"><b>${p.name}</b> <span>${p.role}</span></div><div class="pq">“${p.q}”</div></div></div>`;
+}
+function personaAnswer(id) {
+  const p = persona(id); if (!p) return "";
+  return `<div class="pans"><div class="pav sm" style="background:${p.color}">${p.initials}</div><div>${p.a}</div></div>`;
+}
 function header(st) {
   return `<button class="close" aria-label="${t("close")}" id="pClose">${glyph("close", 18)}</button>
     <div class="head">${icon(st.v.id, COLORS[st.v.id], 68)}
       <div><div class="kicker">${t("clue_kicker", { i: st.i + 1, n: stations.length, station: vt(st.v, "station") })}</div>
-      <h2 class="display">${vt(st.v, "name")}</h2></div></div>`;
+      <h2 class="display">${vt(st.v, "name")}</h2>${quechuaLine(st.v.id)}</div></div>`;
 }
 
 let panelRe = null;   // vuelve a dibujar el panel abierto (al cambiar de idioma)
@@ -925,6 +1021,7 @@ function renderAsk(st) {
   const p = $("panel"); p.dataset.phase = "ask"; panelRe = () => renderAsk(st);
   const opts = [["up", t("opt_up"), COLORS.temp], ["down", t("opt_down"), COLORS.rain], ["flat", t("opt_flat"), COLORS.neutral]];
   p.innerHTML = `${header(st)}
+    ${personaCard(st.v.id)}
     <div class="q">${t("ask_q", { start: st.v.start, noun: vt(st.v, "noun") })}</div>
     <div class="choices">${opts.map(([k, l, c]) => `<button class="choice" data-k="${k}">${icon(k, c, 58)}<span>${l}</span></button>`).join("")}</div>`;
   $("pClose").onclick = closePanel;
@@ -965,6 +1062,7 @@ function renderReveal(st, fresh) {
     </div>
     ${st.guess ? `<div class="verdict ${ok ? "ok" : "ko"}">${icon(ok ? "check" : "search", ok ? COLORS.ok : COLORS.ko, 40)}
        <div><b>${ok ? t("v_ok") : t("v_ko")}</b>${allRight ? ` <span style="color:var(--gold);font-weight:700">${t("v_all")}</span>` : ""}</div></div>` : ""}
+    ${personaAnswer(v.id)}
     <div class="panel-actions"><a class="btn ghost sm" href="datos.html#v=${v.id}" target="_blank" rel="noopener">${glyph("chart", 20)} ${t("explore_data")}</a><button class="btn" id="pGo">${stations.every((s) => s.solved) ? t("close_case") : t("keep")} ${glyph("go", 20)}</button></div>`;
   $("pClose").onclick = closePanel; $("pGo").onclick = closePanel;
   if (fresh) revealEffects(st, ok, allRight);
@@ -1002,6 +1100,7 @@ function renderNinoAsk(st) {
   const p = $("panel"); p.dataset.phase = "ask"; panelRe = () => renderNinoAsk(st);
   const P = ninoParams(), opts = [["up", t("nino_opt_up"), COLORS.temp], ["down", t("nino_opt_down"), COLORS.rain]];
   p.innerHTML = `${header(st)}
+    ${personaCard("elnino")}
     <div class="q" style="margin:20px 0 2px">${t("nino_q", P)}</div>
     <div class="legrow"><span>${t("nino_chart_ask", P)}</span></div>
     ${barsSVG({ pts: NINO.win })}
@@ -1025,6 +1124,7 @@ function renderNinoReveal(st, fresh) {
     <div class="meta" style="justify-content:flex-end;margin-top:8px"><div class="stamp no">${t("nino_stamp")}</div></div>
     <div class="verdict ${ok ? "ok" : "ko"}">${icon(ok ? "check" : "search", ok ? COLORS.ok : COLORS.ko, 40)}
       <div><b>${ok ? t("v_ok") : t("nino_ko")}</b>${allRight ? ` <span style="color:var(--gold);font-weight:700">${t("v_all")}</span>` : ""}</div></div>
+    ${personaAnswer("elnino")}
     <div class="panel-actions"><button class="btn" id="pGo">${stations.every((s) => s.solved) ? t("close_case") : t("keep")} ${glyph("go", 20)}</button></div>`;
   $("pClose").onclick = closePanel; $("pGo").onclick = closePanel;
   if (fresh) revealEffects(st, ok, allRight);
@@ -1167,13 +1267,68 @@ function finale() {
   sfx.win();
   renderFinale(true);
 }
+// ---------- época seca vs. lluvias (promedios mensuales) y río según el año ----------
+const GROUND = VARS.find((v) => v.id === "ground"), RAIN = VARS.find((v) => v.id === "rain");
+const SEASONS = { dry: [5, 6, 7, 8, 9], wet: [12, 1, 2, 3] };
+const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+function seasonStats(v) {
+  if (!v || !v.monthly) return null;
+  const rows = {};
+  v.monthly.forEach(([d, x]) => { const y = +d.slice(0, 4), m = +d.slice(5, 7); (rows[m] = rows[m] || {})[y] = x; });
+  const out = { all: avg(Object.values(rows).map((r) => avg(Object.values(r)))) };
+  for (const k in SEASONS) {
+    const ms = SEASONS[k];
+    const ys = Object.keys(rows[ms[0]] || {}).map(Number).filter((y) => ms.every((m) => rows[m] && rows[m][y] != null)).sort((a, b) => a - b);
+    const ser = ys.map((y) => avg(ms.map((m) => rows[m][y])));
+    const a = avg(ser.slice(0, 5));
+    out[k] = { mean: avg(ser), chg: a ? (100 * (avg(ser.slice(-5)) - a)) / a : 0 };
+  }
+  return out;
+}
+const GS = seasonStats(GROUND), RS = seasonStats(RAIN);
+let season = "wet", riverYr = null;
+const groundAt = (yr) => {
+  if (!GROUND) return null;
+  const a = GROUND.annual, y = clamp(yr, a[0][0], a[a.length - 1][0]);
+  return a.find((q) => q[0] === y)[1];
+};
+function applyWater() {
+  if (!GROUND || !GS) return;
+  const gMean = avg(GROUND.annual.map((q) => q[1])), yrF = (riverYr == null ? gMean : groundAt(riverYr)) / gMean;
+  const seaF = (season === "dry" ? GS.dry.mean : GS.wet.mean) / GS.all, ref = (GS.wet.mean / GS.all) * 1.15;
+  const wf = clamp(0.4 + 0.6 * Math.pow((yrF * seaF) / ref, 0.6), 0.4, 1.05);
+  setRiver(wf, (1 - Math.min(1, wf)) * 0.9);
+  const want = season === "dry" ? 0.85 : 0;
+  if (dryness !== want) { dryness = want; paintTerrain(); }
+}
+const plain = (h) => String(h).replace(/&nbsp;/g, " ").replace(/<[^>]+>/g, "");
+function rankOf() { const pct = score / MAX, ranks = t("ranks"); return pct >= 0.8 ? ranks[2] : pct >= 0.5 ? ranks[1] : ranks[0]; }
+
+// ---------- tarjeta para compartir ----------
+function topFindings() {
+  const sig = VARS.filter((v) => v.direction !== "flat").sort((a, b) => b.certainty - a.certainty || Math.abs(b.change_pct || 0) - Math.abs(a.change_pct || 0));
+  const rest = VARS.filter((v) => v.direction === "flat");
+  return [...sig, ...rest].slice(0, 3);
+}
+async function downloadCard(btn) {
+  const old = btn.innerHTML; btn.disabled = true;
+  try {
+    const blob = await makeCard({ rank: rankOf(), points: t("f_points", { s: score, m: MAX }), findings: topFindings().map((v) => ({ big: plain(short(v)), dir: v.direction, name: vt(v, "name"), sub: `${v.start}–${v.end}  ·  ${t("certainty")} ${v.certainty}/5` })),
+      txt: { kicker: t("card_kicker"), brand: t("brand"), rankLabel: t("card_rank_label"), findings: t("card_findings"), cta: t("card_cta"), foot: t("card_foot") } }), file = new File([blob], "detective-clima-andino.png", { type: "image/png" });
+    if (navigator.canShare && navigator.canShare({ files: [file] }) && /Android|iPhone|iPad/i.test(navigator.userAgent)) {
+      try { await navigator.share({ files: [file], title: t("brand") }); btn.disabled = false; return; } catch {}
+    }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "detective-clima-andino.png";
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  } finally { btn.disabled = false; btn.innerHTML = old; }
+}
+
 function renderFinale(animate) {
   clearInterval(finalePlay);
   const temp = VARS.find((v) => v.id === "temp");
   const water = VARS.filter((v) => v.id !== "temp" && v.direction === "down");
   const title = temp && temp.direction === "up" && water.length ? t("f_title_yes") : t("f_title_no");
-  const pct = score / MAX, ranks = t("ranks");
-  const rank = pct >= 0.8 ? ranks[2] : pct >= 0.5 ? ranks[1] : ranks[0];
+  const rank = rankOf();
   const keepYr = $("tm") ? +$("tm").value : null;
   const f = $("finale");
   f.innerHTML = `
@@ -1187,15 +1342,22 @@ function renderFinale(animate) {
       <div class="row">${icon("time", COLORS.snow, 40)}<div><div class="kicker" style="font-size:.74rem;letter-spacing:.12em;color:var(--muted);text-transform:uppercase">${t("f_time")}</div>
       <div class="yr" id="tmYear">${temp.start}</div></div></div>
       <input type="range" id="tm" min="${temp.start}" max="${temp.end}" value="${temp.start}" step="1" aria-label="${t("f_year")}">
-      <div class="info" id="tmInfo"></div></div>` : ""}
+      <div class="info" id="tmInfo"></div>
+      ${GROUND && GS ? `<div class="info" id="riverInfo" style="margin-top:8px"></div>
+      <div class="seasons" role="group" aria-label="${t("f_season")}"><button type="button" data-s="wet">${t("f_wet")}</button><button type="button" data-s="dry">${t("f_dry")}</button></div>
+      <div class="info" id="seaInfo"></div>` : ""}</div>` : ""}
     <div class="actions">
       <a class="btn ghost" href="datos.html" target="_blank" rel="noopener">${glyph("chart", 20)} ${t("f_data")}</a>
       <button class="btn ghost" id="fSci">${glyph("science", 20)} ${t("f_sci")}</button>
       <button class="btn" id="fAgain">${glyph("replay", 20)} ${t("f_again")}</button>
+      <button class="btn wide" id="fCard">${glyph("chart", 20)} ${t("card_btn")}</button>
+      <button class="btn ghost wide" id="fLab">${glyph("search", 20)} ${t("f_lab")}</button>
     </div>`;
   f.classList.remove("hidden");
   $("fSci").onclick = openScience;
   $("fAgain").onclick = () => location.reload();
+  $("fCard").onclick = (e) => downloadCard(e.currentTarget);
+  $("fLab").onclick = () => openLab(0);
   if (temp) {
     const tm = $("tm");
     if (!animate && keepYr != null) tm.value = keepYr;
@@ -1206,7 +1368,22 @@ function renderFinale(animate) {
       paintTerrain();
       $("tmYear").textContent = yr;
       $("tmInfo").innerHTML = t("f_info", { dT: signed(dT, 1), m: fmt(dT * 154) });
+      if (GROUND && GS) {
+        riverYr = yr; applyWater();
+        $("riverInfo").innerHTML = yr < GROUND.annual[0][0] ? t("f_river_nodata", { y: GROUND.annual[0][0] }) : t("f_river", { yr, g: fmt(groundAt(yr)) });
+      }
     };
+    if (GROUND && GS) {
+      const seaUpd = () => {
+        document.querySelectorAll(".seasons button").forEach((b) => b.classList.toggle("on", b.dataset.s === season));
+        const o = GS[season], oo = GS[season === "dry" ? "wet" : "dry"];
+        $("seaInfo").innerHTML = t(season === "dry" ? "f_sea_dry" : "f_sea_wet", { m: fmt(o.mean, 1), m2: fmt(oo.mean, 1), c: fmt(Math.abs(o.chg)), c2: fmt(Math.abs(oo.chg)),
+          rc: RS ? fmt(Math.abs(RS[season].chg)) : "", rc2: RS ? fmt(Math.abs(RS[season === "dry" ? "wet" : "dry"].chg)) : "" });
+        applyWater();
+      };
+      document.querySelectorAll(".seasons button").forEach((b) => b.addEventListener("click", () => { season = b.dataset.s; seaUpd(); }));
+      seaUpd();
+    }
     tm.addEventListener("input", upd); upd();
     if (animate) {
       let yr = temp.start;   // pequeña animación automática al entrar
@@ -1255,30 +1432,92 @@ function closeScience() {
   if (mode !== "clue") { $("veil").classList.add("hidden"); document.body.classList.remove("modal"); }
 }
 $("sciBtn").onclick = openScience;
+initLab({
+  audio, out: audioOut, unitT, vt,
+  modalOn: () => { $("veil").classList.remove("hidden"); document.body.classList.add("modal"); },
+  modalOff: () => { if (mode !== "clue") { $("veil").classList.add("hidden"); document.body.classList.remove("modal"); } },
+  win: () => sfx.win(),
+});
+$("labBtn").onclick = () => openLab(0);
 $("veil").addEventListener("click", () => { if (!$("science").classList.contains("hidden")) closeScience(); });
 
 // =====================================================================
 // Sonido (sintetizado, sin archivos)
 // =====================================================================
-let AC = null, wind = null;
+// ---- audio: volumen graduable y ambiente natural (viento suave, río y pájaros) ----
+const AUD = { master: 0.8, amb: 0.45, sfx: 0.8, mode: "nature", muted: false };
+try { Object.assign(AUD, JSON.parse(localStorage.getItem("dca-audio") || "{}")); } catch {}
+let AC = null, master = null, ambBus = null, sfxBus = null, mix = null, birdTimer = null;
+$("sndBtn").innerHTML = glyph(AUD.muted ? "mute" : "sound", 24);
+const saveAud = () => { try { localStorage.setItem("dca-audio", JSON.stringify(AUD)); } catch {} };
+function noiseBuffer(ac, sec) {            // ruido rosa (más suave que el blanco)
+  const buf = ac.createBuffer(1, ac.sampleRate * sec, ac.sampleRate), d = buf.getChannelData(0);
+  let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+  for (let i = 0; i < d.length; i++) {
+    const w = Math.random() * 2 - 1;
+    b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.969 * b2 + w * 0.153852;
+    b3 = 0.8665 * b3 + w * 0.3104856; b4 = 0.55 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.016898;
+    d[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11; b6 = w * 0.115926;
+  }
+  const f = Math.floor(ac.sampleRate * 0.25);   // empalme suave para que el bucle no haga clic
+  for (let i = 0; i < f; i++) { const k = i / f; d[i] = d[i] * k + d[d.length - f + i] * (1 - k); }
+  return buf;
+}
+function lfo(ac, hz, depth, target) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = hz; g.gain.value = depth; o.connect(g).connect(target); o.start(); }
+function buildAmbience(ac) {
+  const noise = noiseBuffer(ac, 8), src = (off) => { const n = ac.createBufferSource(); n.buffer = noise; n.loop = true; n.start(0, off); return n; };
+  mix = { wind: ac.createGain(), river: ac.createGain() };
+  // viento: grave, con ráfagas lentas
+  const wl = ac.createBiquadFilter(); wl.type = "lowpass"; wl.frequency.value = 420; wl.Q.value = 0.4;
+  const wg = ac.createGain(); wg.gain.value = 0.32;
+  src(0).connect(wl).connect(wg).connect(mix.wind); lfo(ac, 0.07, 0.2, wg.gain); lfo(ac, 0.05, 160, wl.frequency);
+  // río: banda media con brillo que cambia despacio
+  const rb = ac.createBiquadFilter(); rb.type = "bandpass"; rb.frequency.value = 950; rb.Q.value = 0.55;
+  const rg = ac.createGain(); rg.gain.value = 0.2;
+  src(3).connect(rb).connect(rg).connect(mix.river); lfo(ac, 0.23, 0.05, rg.gain); lfo(ac, 0.11, 220, rb.frequency);
+  const rh = ac.createBiquadFilter(); rh.type = "highpass"; rh.frequency.value = 2800;
+  const hg = ac.createGain(); hg.gain.value = 0.03;
+  src(5).connect(rh).connect(hg).connect(mix.river); lfo(ac, 0.7, 0.015, hg.gain);
+  mix.wind.connect(ambBus); mix.river.connect(ambBus);
+}
+function chirp() {
+  if (!AC || AUD.muted || AUD.mode !== "nature") return;
+  const t0 = AC.currentTime + 0.05, base = 2300 + Math.random() * 1900, notes = 2 + Math.floor(Math.random() * 3), pan = AC.createStereoPanner ? AC.createStereoPanner() : null;
+  if (pan) { pan.pan.value = Math.random() * 1.6 - 0.8; pan.connect(ambBus); }
+  for (let i = 0; i < notes; i++) {
+    const o = AC.createOscillator(), g = AC.createGain(), st = t0 + i * 0.13, f = base * (1 + (i % 2) * 0.12);
+    o.type = "sine"; o.frequency.setValueAtTime(f, st); o.frequency.exponentialRampToValueAtTime(f * 1.35, st + 0.07);
+    g.gain.setValueAtTime(0, st); g.gain.linearRampToValueAtTime(0.05, st + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, st + 0.1);
+    o.connect(g).connect(pan || ambBus); o.start(st); o.stop(st + 0.12);
+  }
+}
+function birdLoop() { clearTimeout(birdTimer); if (AUD.mode !== "nature" || AUD.muted) return; birdTimer = setTimeout(() => { chirp(); birdLoop(); }, 5000 + Math.random() * 9000); }
+function applyAudio() {
+  saveAud();
+  $("sndBtn").innerHTML = glyph(AUD.muted ? "mute" : "sound", 24);
+  if (!AC) return;
+  const n = AC.currentTime;
+  master.gain.setTargetAtTime(AUD.muted ? 0 : AUD.master, n, 0.05);
+  ambBus.gain.setTargetAtTime(AUD.amb * 0.55, n, 0.05); sfxBus.gain.setTargetAtTime(AUD.sfx, n, 0.05);
+  mix.wind.gain.setTargetAtTime(AUD.mode === "off" ? 0 : 1, n, 0.4); mix.river.gain.setTargetAtTime(AUD.mode === "nature" ? 1 : 0, n, 0.4);
+  birdLoop();
+}
 function audio() {
   if (!AC) {
     AC = new (window.AudioContext || window.webkitAudioContext)();
-    const len = AC.sampleRate * 2, buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
-    let last = 0; for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; }
-    const src = AC.createBufferSource(); src.buffer = buf; src.loop = true;
-    const lp = AC.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 500;
-    wind = AC.createGain(); wind.gain.value = 0.05;
-    src.connect(lp).connect(wind).connect(AC.destination); src.start();
+    master = AC.createGain(); master.connect(AC.destination);
+    ambBus = AC.createGain(); ambBus.connect(master); sfxBus = AC.createGain(); sfxBus.connect(master);
+    buildAmbience(AC); applyAudio();
   }
   return AC;
 }
+function audioOut() { audio(); return master; }
 function tone(f, dur = 0.12, type = "sine", vol = 0.07, when = 0) {
-  if (!soundOn || !AC) return;
+  if (AUD.muted || !AC) return;
   const t = AC.currentTime + when, o = AC.createOscillator(), g = AC.createGain();
   o.type = type; o.frequency.setValueAtTime(f, t);
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(AC.destination); o.start(t); o.stop(t + dur + 0.02);
+  o.connect(g).connect(sfxBus); o.start(t); o.stop(t + dur + 0.02);
 }
 const sfx = {
   click: () => tone(720, 0.07, "triangle", 0.05),
@@ -1288,11 +1527,24 @@ const sfx = {
   win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.25, "triangle", 0.07, i * 0.1)),
   miss: () => { tone(330, 0.2, "sawtooth", 0.03); tone(247, 0.3, "sawtooth", 0.03, 0.12); },
 };
+
+// panel de sonido (volumen, ambiente, silencio)
+const audPanel = document.createElement("div");
+audPanel.id = "audPanel"; audPanel.className = "glass hidden"; document.body.appendChild(audPanel);
+function renderAudPanel() {
+  const sl = (k, label) => `<label class="aslider"><span>${label}</span><input type="range" min="0" max="100" value="${Math.round(AUD[k] * 100)}" data-k="${k}" aria-label="${label}"><b>${Math.round(AUD[k] * 100)}</b></label>`;
+  audPanel.innerHTML = `<div class="atitle">${t("aud_title")}</div>
+    ${sl("master", t("aud_master"))}${sl("amb", t("aud_amb"))}${sl("sfx", t("aud_sfx"))}
+    <div class="amodes" role="group" aria-label="${t("aud_mode")}">${[["nature", "aud_nature"], ["wind", "aud_wind"], ["off", "aud_off"]].map(([m, k]) => `<button type="button" data-m="${m}" class="${AUD.mode === m ? "on" : ""}">${t(k)}</button>`).join("")}</div>
+    <button type="button" class="btn ghost sm" id="audMute">${glyph(AUD.muted ? "sound" : "mute", 18)} ${t(AUD.muted ? "aud_unmute" : "aud_mute")}</button>`;
+  audPanel.querySelectorAll("input[type=range]").forEach((r) => r.addEventListener("input", () => { AUD[r.dataset.k] = r.value / 100; r.nextElementSibling.textContent = r.value; audio(); applyAudio(); }));
+  audPanel.querySelectorAll("[data-m]").forEach((b) => b.addEventListener("click", () => { AUD.mode = b.dataset.m; audio(); applyAudio(); renderAudPanel(); }));
+  $("audMute").onclick = () => { AUD.muted = !AUD.muted; audio(); applyAudio(); renderAudPanel(); };
+}
 $("sndBtn").onclick = () => {
-  soundOn = !soundOn;
-  $("sndBtn").innerHTML = glyph(soundOn ? "sound" : "mute", 24);
-  if (wind) wind.gain.value = soundOn ? 0.05 : 0;
+  audio(); renderAudPanel(); audPanel.classList.toggle("hidden");
 };
+document.addEventListener("pointerdown", (e) => { if (!audPanel.classList.contains("hidden") && !audPanel.contains(e.target) && !$("sndBtn").contains(e.target)) audPanel.classList.add("hidden"); });
 
 // =====================================================================
 // Flujo principal
@@ -1369,6 +1621,7 @@ function frame() {
   updateTags();
   if (mode === "explore" && $("next").classList.contains("hidden") !== (auto !== null)) syncChrome();
 
+  animFigures(t);
   waterTex.offset.y -= dt * 0.35;
   updateSun(camera.position.x, camera.position.z);
   for (const s of stations) {
@@ -1390,7 +1643,7 @@ requestAnimationFrame(frame);
 // Ganchos para pruebas automáticas
 window.__game = {
   get mode() { return mode; }, stations, player, inti, INTI, camera,
-  walkTo: (i) => walkTo(stations[i]), open: (i) => openClue(stations[i]),
+  figs: () => FIGS.length, walkTo: (i) => walkTo(stations[i]), open: (i) => openClue(stations[i]),
   skipDialog: () => { while (dlg) { dlg.shown = 1e9; advanceDialog(); } },
   finale, openMyths, MYTHS, NINO,
 };

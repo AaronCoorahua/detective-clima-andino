@@ -72,6 +72,12 @@ Este proyecto responde al reto del NASA Space Apps Challenge 2026 [Be an Earth S
 | **5. Pista falsa de El Niño** | Una sexta estación muestra que 2017, el año más lluvioso de la serie, no es una tendencia: con datos hasta 2018 la lluvia parecía subir, con la serie completa baja. | `web/game.js` |
 | **6. ¿Dato o mito?** | Cinco frases que se oyen en el valle, cada una respondida como dato, mito o *no hay pruebas suficientes*, con la cifra que la respalda. | `web/game.js` |
 | **7. Interfaz bilingüe** | Cambio instantáneo ES/EN en el juego y el explorador, recordado entre visitas. | `web/i18n.js` |
+| **8. Voces locales y nombres en quechua** | Cada estación abre con un personaje local (una agricultora de Carhuaz, una comerciante de Huaraz, un operador de hidroeléctrica...) cuya pregunta real responden los datos. Las estaciones llevan además nombres en quechua con su traducción (Yaku, Para, Rit'i...), pendientes de revisión por hablantes. | `web/personas.js` |
+| **9. Tarjeta para compartir, río según el año, época seca y de lluvias** | Al terminar se descarga una tarjeta PNG con tu rango de detective y tus 3 hallazgos. La máquina del tiempo cambia también el nivel del río según el agua subterránea de cada año, y un botón de época cambia el paisaje entre lluvias y época seca (mayo a septiembre) con promedios mensuales. | `web/card.js`, `web/game.js` |
+| **10. Laboratorio** | Tres experimentos: *Haz que los datos mientan* (elige año de inicio y fin y mira cambiar la tendencia y el p-valor; encuentra la ventana que invierte el veredicto), *Mira desde el espacio* (deslizador antes y después con imágenes NASA GIBS de la Cordillera Blanca) y *Escucha 45 años* (temperatura como notas que suben, agua subterránea como agua que se apaga). | `web/lab.js` |
+| **11. Tu zona** | Carga tus propios CSV de NASA Giovanni (temperatura, lluvia IMERG, agua subterránea o escorrentía GLDAS) en el Laboratorio y el juego se reconstruye con ellos: la misma prueba de Mann-Kendall con corrección de Hamed-Rao y pendiente de Sen, ejecutada en el navegador (`zona.js`, verificada contra los resultados de Python), una estación por cada variable que aportes y las imágenes GIBS del Laboratorio centradas en tu caja geográfica. No se sube nada a ningún servidor. Los personajes locales, los nombres en quechua y las estaciones de El Niño y nieve se omiten en otras regiones, y un botón vuelve a la cuenca del Santa. El paisaje 3D sigue siendo andino. |
+| **12. Sonido natural y regulable** | El ambiente se rediseñó como viento suave, un arroyo lejano y algunos pájaros, todo sintetizado con WebAudio (sin archivos). Un panel junto al botón de sonido tiene controles de volumen general, ambiente y efectos; los ajustes se recuerdan. |
+| **13. Personajes locales en 3D** | Cada estación tiene una figura de pocos polígonos (sombrero, chal o pollera) cerca, que mira hacia donde te paras y saluda cuando te acercas. Se ocultan al jugar con datos de tu propia zona. |
 
 <details>
 <summary><b>El juego, paso a paso</b></summary>
@@ -255,6 +261,11 @@ flowchart TD
 ├── web/                    Juego 3D y explorador de datos (HTML + JS + Three.js, sin build)
 │   ├── index.html, game.js     juego: valle, Inti, estaciones, pistas, ¿dato o mito? y final
 │   ├── i18n.js                 textos en español e inglés (juego y explorador)
+│   ├── zona.js                 port a JS del análisis de Giovanni (Tu zona)
+│   ├── custom.js               carga la zona guardada antes del juego
+│   ├── lab.js                  laboratorio: trampas de ventana, imágenes NASA GIBS, sonificación
+│   ├── card.js                 imagen PNG de la tarjeta para compartir
+│   ├── personas.js             personajes locales y nombres de estaciones en quechua
 │   ├── datos.html, datos.js    explorador: zoom, búsqueda, tabla, CSV
 │   └── data.js                 datos generados por build_data.py (no editar a mano)
 ├── build_data.py           Convierte data/ en web/data.js con el análisis estadístico
