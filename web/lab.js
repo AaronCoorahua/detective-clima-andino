@@ -16,7 +16,7 @@ const S = {
     // trampas
     t_intro: "Elige desde qué año hasta qué año miras la serie. Con la ventana justa, los mismos datos pueden decir lo contrario. Así se engaña con gráficos: aprende a notarlo.",
     t_var: "Variable", t_from: "Desde", t_to: "Hasta", t_window: (p) => `Ventana: ${p.a}–${p.b} (${p.n} años de ${p.N})`,
-    t_you: "Con tu ventana", t_study: "Veredicto del estudio", t_slope: (p) => `${p.s} por década`, t_p: (p) => `p = ${p.p}`,
+    t_you: "Con tu ventana", t_study: "Veredicto del estudio", t_slope: (p) => `${p.s} por década`, t_p: (p) => `p ${p.p}`,
     up: "SUBE", down: "BAJA", flat: "SIN CAMBIO CLARO",
     t_mission: (p) => `Misión: haz que ${p.name} parezca <b>distinta</b> a lo que dice el estudio (${p.v}). Mínimo 8 años.`,
     t_find: "Encuéntrala por mí", t_reset: "Serie completa", t_none: "No encontré una ventana de 8 años o más que engañe con esta variable.",
@@ -48,7 +48,7 @@ const S = {
     z_back: "Back to the Santa basin", z_period: (p) => `${p.a}–${p.b}`, z_note: "The 3D relief is still the Andean valley, but the snow, ground colour and river flow adjust to your area's mean climate. The El Niño and snow stations and the local characters are specific to the Santa and are left out.",
     t_intro: "Choose from which year to which year you look at the series. With the right window, the same data can say the opposite. This is how charts mislead: learn to spot it.",
     t_var: "Variable", t_from: "From", t_to: "To", t_window: (p) => `Window: ${p.a}–${p.b} (${p.n} of ${p.N} years)`,
-    t_you: "With your window", t_study: "Study verdict", t_slope: (p) => `${p.s} per decade`, t_p: (p) => `p = ${p.p}`,
+    t_you: "With your window", t_study: "Study verdict", t_slope: (p) => `${p.s} per decade`, t_p: (p) => `p ${p.p}`,
     up: "RISES", down: "FALLS", flat: "NO CLEAR CHANGE",
     t_mission: (p) => `Mission: make ${p.name} look <b>different</b> from what the study says (${p.v}). At least 8 years.`,
     t_find: "Find it for me", t_reset: "Full series", t_none: "I could not find a window of 8 years or more that misleads with this variable.",
@@ -152,7 +152,7 @@ function renderTraps(body) {
     $("chart").innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="lchart" role="img" aria-label="${L("t_window", { a: w[0], b: w[1], n, N })}"><rect x="${X(w[0]) - 6}" y="${tp - 6}" width="${X(w[1]) - X(w[0]) + 12}" height="${H - bt - tp + 12}" rx="10" fill="rgba(125,211,252,.12)"/>${line}${trend}${pts}${lab}</svg>`;
     const sl = vd.m * 10, unit = ctx.unitT ? ctx.unitT(v.unit) : v.unit;
     $("vs").innerHTML = `<div class="vbox"><div class="k">${L("t_you")}</div><div class="big" style="color:${COL[vd.v]}">${L(vd.v)}</div>
-        <div class="s">${ok ? `${L("t_slope", { s: (sl > 0 ? "+" : sl < 0 ? "−" : "") + fmt(Math.abs(sl), Math.abs(sl) < 10 ? 2 : 0) + " " + unit })} · ${L("t_p", { p: vd.p < 0.001 ? "< 0.001" : fmt(vd.p, 3) })}` : ""}</div></div>
+        <div class="s">${ok ? `${L("t_slope", { s: (sl > 0 ? "+" : sl < 0 ? "−" : "") + fmt(Math.abs(sl), Math.abs(sl) < 10 ? 2 : 0) + " " + unit })} · ${L("t_p", { p: vd.p < 0.001 ? "< 0.001" : "= " + fmt(vd.p, 3) })}` : ""}</div></div>
       <div class="vbox"><div class="k">${L("t_study")}</div><div class="big" style="color:${COL[full]}">${L(full)}</div><div class="s">${L("t_window", { a: A[0][0], b: A[N - 1][0], n: N, N })}</div></div>`;
     const trap = ok && n >= 8 && !refs.has(vd.v);
     $("won").innerHTML = trap ? `<div class="won">${L("t_won", { a: w[0], b: w[1], name: nameOf(v).toLowerCase(), v: L(vd.v).toLowerCase(), s: L(full).toLowerCase() })}</div>` : n < N * 0.6 ? `<div class="warn">${L("t_short")}</div>` : "";
@@ -302,7 +302,7 @@ function renderZone(body) {
   $("zName").addEventListener("input", (e) => { ZS.name = e.target.value; });
   const show = () => {
     const r = ZS.res; if (!r) { $("zOut").innerHTML = ""; return; }
-    const ok = r.vars.map((v) => `<tr><td>${nameOf(v)}</td><td>${L("z_period", { a: v.start, b: v.end })}</td><td style="color:${COL[v.direction]}">${L(verd[v.direction])}</td><td>p = ${v.p < 0.001 ? "< 0.001" : fmt(v.p, 3)}</td></tr>`).join("");
+    const ok = r.vars.map((v) => `<tr><td>${nameOf(v)}</td><td>${L("z_period", { a: v.start, b: v.end })}</td><td style="color:${COL[v.direction]}">${L(verd[v.direction])}</td><td>p ${v.p < 0.001 ? "< 0.001" : "= " + fmt(v.p, 3)}</td></tr>`).join("");
     $("zOut").innerHTML = `${r.vars.length ? `<div class="lbl" style="margin-top:12px">${L("z_found")}</div><table class="ztab">${ok}</table>` : `<div class="warn">${L("z_none")}</div>`}
       ${r.skipped.length ? `<div class="lbl" style="margin-top:10px">${L("z_skip")}</div><ul class="zskip">${r.skipped.map((x) => `<li>${x.replace(/[<>&]/g, "")}</li>`).join("")}</ul>` : ""}
       ${r.vars.length ? `<div class="labact"><button class="btn" id="zPlay">${L("z_play")}</button></div>` : ""}`;

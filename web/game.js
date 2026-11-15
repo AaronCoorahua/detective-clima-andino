@@ -42,7 +42,7 @@ const GT = {
     p_pet: (p) => `Acariciar a la ${p.a}`, p_bino: "Usar los binoculares", p_talk: (p) => `Hablar con ${p.name}`,
     k_new_tool: "Nueva herramienta", k_missing: "Te falta una herramienta", k_equip: "Llévala en la mano",
     equip_key: (p) => `Pulsa la tecla ${p.n} o haz clic en la barra de abajo.`, equip_touch: "Tócala en la barra de herramientas.",
-    k_disc: (p) => `Descubrimiento ${p.n} de ${p.m} · +25`, k_seen: "Ya lo descubriste",
+    k_disc: (p) => `Descubrimiento ${p.n} de ${p.m} · +25`, k_seen: "Ya lo descubriste", v_thanks: "¡Gracias, detective! Ahora sí lo entiendo.",
     insp_key: "E · continuar", insp_touch: "Toca para continuar",
     bag: "Mochila", bag_tools: (p) => `Herramientas · ${p.n} de ${p.m}`, bag_disc: (p) => `Descubrimientos · ${p.n} de ${p.m}`,
     keep_exploring: "Sigue explorando el valle.", hot_empty: "Aún no la tienes",
@@ -80,7 +80,7 @@ const GT = {
     p_pet: (p) => `Pet the ${p.a}`, p_bino: "Use the binoculars", p_talk: (p) => `Talk to ${p.name}`,
     k_new_tool: "New tool", k_missing: "A tool is missing", k_equip: "Hold it in your hand",
     equip_key: (p) => `Press key ${p.n} or click the bar below.`, equip_touch: "Tap it in the tool bar.",
-    k_disc: (p) => `Discovery ${p.n} of ${p.m} · +25`, k_seen: "Already discovered",
+    k_disc: (p) => `Discovery ${p.n} of ${p.m} · +25`, k_seen: "Already discovered", v_thanks: "Thank you, detective! Now I get it.",
     insp_key: "E · continue", insp_touch: "Tap to continue",
     bag: "Backpack", bag_tools: (p) => `Tools · ${p.n} of ${p.m}`, bag_disc: (p) => `Discoveries · ${p.n} of ${p.m}`,
     keep_exploring: "Keep exploring the valley.", hot_empty: "You don't have it yet",
@@ -1700,13 +1700,13 @@ function talkToInti() {
   const o = objective();
   say([left === stations.length ? g("talk_first") : g("talk_left", { n: left }), o.zone ? o.hint : g("talk_gold")]);
 }
-// Los vecinos cuentan su duda; cuando su pista está resuelta, Inti les responde con los datos.
+// Los vecinos cuentan su duda; cuando su pista está resuelta, agradecen y repiten lo que dicen los datos.
 function talkTo(q) {
   const p = persona(q.id); if (!p) return;
   const spk = { obj: q.v, name: p.name, portrait: (n) => portrait(personaLook(q.id), n) };
   q.talking = true;
   const done = () => { q.talking = false; };
-  if (q.s.solved) say([p.a], done, spk);
+  if (q.s.solved) { const a = p.a.replace(/^(Para|For) [^:]+:\s*/, ""); say([g("v_thanks"), a.charAt(0).toUpperCase() + a.slice(1)], done, spk); }
   else say([p.q], done, spk);
 }
 // Inti se acerca para la conversación final
