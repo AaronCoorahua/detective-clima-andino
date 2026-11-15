@@ -134,7 +134,7 @@ function drawFocus() {
   s += `<line x1="${X(r0)}" x2="${X(r1)}" y1="${Y(tAt(r0))}" y2="${Y(tAt(r1))}" stroke="var(--trend)" stroke-width="2" stroke-dasharray="7 6"/>`;
   s += hits.map((p) => `<circle cx="${X(p.t)}" cy="${Y(p.val)}" r="6.5" fill="none" stroke="var(--focus)" stroke-width="2.2"/>`).join("");
   s += `</g>
-    <text x="${m.l + iw + 8}" y="${Y(tAt(r1)) + 4}" fill="var(--text-secondary)" font-size="12" font-family="Inter">Tendencia</text>
+    <text x="${m.l + iw + 8}" y="${Y(tAt(r1)) + 4}" fill="var(--text-secondary)" font-size="12" font-family="Inter">${t("d_leg_trend")}</text>
     <g id="xh" style="display:none"><line id="xhl" y1="${m.t}" y2="${m.t + ih}" stroke="rgba(255,255,255,.45)" stroke-width="1"/>
       <circle id="xhd" r="5" fill="var(--series)" stroke="#fff" stroke-width="2"/></g>
     <rect x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="transparent" id="hit"/>
