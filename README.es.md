@@ -163,11 +163,15 @@ flowchart LR
 
 El estadístico de Mann-Kendall cuenta cuántos pares de observaciones suben y cuántos bajan:
 
-$$S = \sum_{i<j} \text{sgn}(x_j - x_i)$$
+```math
+S = \sum_{i \lt j} \mathrm{sgn}(x_j - x_i)
+```
 
 y la pendiente de Sen es la mediana de todas las pendientes entre pares:
 
-$$\hat\beta = \text{mediana}\left\{\frac{x_j - x_i}{j - i} : i < j\right\}$$
+```math
+\hat{\beta} = \mathrm{mediana} \left( \frac{x_j - x_i}{j - i} \right)_{i \lt j}
+```
 
 ---
 

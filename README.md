@@ -163,11 +163,15 @@ flowchart LR
 
 Mann-Kendall counts how many pairs of observations rise and how many fall:
 
-$$S = \sum_{i<j} \text{sgn}(x_j - x_i)$$
+```math
+S = \sum_{i \lt j} \mathrm{sgn}(x_j - x_i)
+```
 
 and Sen's slope is the median of all pairwise slopes:
 
-$$\hat\beta = \text{median}\left\{\frac{x_j - x_i}{j - i} : i < j\right\}$$
+```math
+\hat{\beta} = \mathrm{median} \left( \frac{x_j - x_i}{j - i} \right)_{i \lt j}
+```
 
 ---
 
