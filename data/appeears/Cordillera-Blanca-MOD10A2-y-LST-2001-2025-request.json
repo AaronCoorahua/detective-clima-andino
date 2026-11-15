@@ -1,0 +1,98 @@
+{
+ "tier": 1,
+ "error": null,
+ "params": {
+  "dates": [
+   {
+    "endDate": "12-31-2025",
+    "recurring": false,
+    "startDate": "01-01-2001",
+    "yearRange": [
+     1950,
+     2050
+    ]
+   }
+  ],
+  "layers": [
+   {
+    "layer": "LST_Day_1km",
+    "product": "MOD11A2.061"
+   },
+   {
+    "layer": "QC_Day",
+    "product": "MOD11A2.061"
+   },
+   {
+    "layer": "Eight_Day_Snow_Cover",
+    "product": "MOD10A2.061"
+   },
+   {
+    "layer": "Maximum_Snow_Extent",
+    "product": "MOD10A2.061"
+   }
+  ],
+  "output": {
+   "format": {
+    "type": "geotiff"
+   }
+  },
+  "coordinates": [
+   {
+    "id": "CB1",
+    "category": "glaciar",
+    "latitude": -9.121,
+    "longitude": -77.604
+   },
+   {
+    "id": "CB2",
+    "category": "glaciar",
+    "latitude": -9.1,
+    "longitude": -77.56
+   },
+   {
+    "id": "CB3",
+    "category": "glaciar",
+    "latitude": -8.88,
+    "longitude": -77.65
+   },
+   {
+    "id": "CB4",
+    "category": "glaciar",
+    "latitude": -9.35,
+    "longitude": -77.38
+   },
+   {
+    "id": "CB5",
+    "category": "glaciar",
+    "latitude": -9.9,
+    "longitude": -77.19
+   },
+   {
+    "id": "CB6",
+    "category": "glaciar",
+    "latitude": -9.02,
+    "longitude": -77.64
+   }
+  ]
+ },
+ "status": "processing",
+ "created": "2026-11-14T23:04:21.518526",
+ "task_id": "8cf1f90a-2edf-44bf-8234-39cabb838ea2",
+ "updated": "2026-11-14T23:13:42.934999",
+ "estimate": {
+  "request_size": 27384,
+  "request_tier": 0,
+  "request_memory": 1
+ },
+ "retry_at": null,
+ "has_swath": false,
+ "task_name": "Cordillera Blanca - MOD10A2 y LST 2001-2025",
+ "task_type": "point",
+ "api_version": null,
+ "svc_version": "3.137",
+ "web_version": "3.137",
+ "has_nsidc_daac": true,
+ "expires_on": "2026-12-14T23:13:42.934999",
+ "attempts": 1,
+ "cluster_processing": true
+}

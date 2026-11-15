@@ -1,21 +1,3 @@
-"""
-Análisis de tendencia para el reto "Be an Earth System Trend Detective".
-
-1) Serie de un punto (CSV de power_download.py):
-    python trend_analysis.py series data/power/Huaraz.csv --param T2M
-
-2) Mapa de tendencia por píxel (NetCDF de merra2_download.py):
-    python trend_analysis.py grid data/merra2_T2M_peru.nc --var T2M
-
-Método:
-- Quita el ciclo estacional restando la climatología de cada mes (anomalías).
-- Mann-Kendall modificado de Hamed-Rao (corrige la autocorrelación, que en
-  series mensuales infla la significancia) y pendiente de Sen.
-- Reporta la pendiente por década, el p-valor y el intervalo de confianza.
-
-    pip install pandas numpy scipy pymannkendall matplotlib xarray netCDF4
-"""
-
 import argparse
 
 import numpy as np

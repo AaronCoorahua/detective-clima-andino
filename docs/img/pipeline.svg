@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 250" font-family="'Latin Modern Roman','CMU Serif','Times New Roman',serif" font-size="14">
+  <style>@keyframes dash{to{stroke-dashoffset:-20}}@keyframes pop{from{opacity:0}to{opacity:1}}.ar path{stroke-dasharray:6 4;animation:dash 1s linear infinite}.bx{opacity:0;animation:pop .6s forwards}@media (prefers-reduced-motion: reduce){*{animation:none!important}}</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#111"/></marker></defs>
+<rect width="900" height="250" fill="#fff"/>
+<g fill="none" stroke="#111" stroke-width="1.4"><rect class="bx" style="animation-delay:0s" x="20" y="40" width="130" height="64" rx="8" fill="#eaf1fb"/><rect class="bx" style="animation-delay:0s" x="20" y="136" width="130" height="64" rx="8" fill="#eaf1fb"/><rect class="bx" style="animation-delay:0.3s" x="200" y="88" width="130" height="64" rx="8" fill="#f4f4f4"/><rect class="bx" style="animation-delay:0.6s" x="380" y="88" width="130" height="64" rx="8" fill="#f4f4f4"/><rect class="bx" style="animation-delay:0.9s" x="560" y="88" width="130" height="64" rx="8" fill="#f4f4f4"/><rect class="bx" style="animation-delay:1.2s" x="740" y="40" width="140" height="64" rx="8" fill="#e8f5e9"/><rect class="bx" style="animation-delay:1.2s" x="740" y="136" width="140" height="64" rx="8" fill="#e8f5e9"/></g>
+<g class="ar" fill="none" stroke="#111" stroke-width="1.4"><path d="M150,72 L175,72 L175,112 L198,112" marker-end="url(#a)"/><path d="M150,168 L175,168 L175,128 L198,128" marker-end="url(#a)"/><path d="M330,120 L378,120" marker-end="url(#a)"/><path d="M510,120 L558,120" marker-end="url(#a)"/><path d="M690,112 L715,112 L715,72 L738,72" marker-end="url(#a)"/><path d="M690,128 L715,128 L715,168 L738,168" marker-end="url(#a)"/></g>
+<g fill="#111" text-anchor="middle">
+<text x="85" y="68">NASA Giovanni</text><text x="85" y="88" font-size="12">series mensuales</text>
+<text x="85" y="164">NASA AppEEARS</text><text x="85" y="184" font-size="12">MODIS, 8 días</text>
+<text x="265" y="116">Anomalías</text><text x="265" y="136" font-size="12">sin estacionalidad</text>
+<text x="445" y="116">Mann-Kendall</text><text x="445" y="136" font-size="12">corrección Hamed-Rao</text>
+<text x="625" y="116">Pendiente de Sen</text><text x="625" y="136" font-size="12">IC 95 %</text>
+<text x="810" y="68">Juego 3D</text><text x="810" y="88" font-size="12">certeza de 1 a 5</text>
+<text x="810" y="164">Explorador</text><text x="810" y="184" font-size="12">zoom, tabla, CSV</text>
+</g>
+</svg>

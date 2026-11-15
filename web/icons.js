@@ -32,6 +32,10 @@ const G = {
   leaf: `<path d="M15 49C15 27 29 14 50 14c0 21-13 35-35 35Z" fill="#fff"/><path d="M16 48l22-22" stroke="#7fb37a" stroke-width="3" stroke-linecap="round"/>`,
   home: `<path d="M11 32L32 14l21 18" fill="none" stroke="#fff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 30v19h28V30" fill="#fff"/><rect x="28" y="36" width="8" height="13" rx="1.5" fill="#7a9cc6"/>`,
   bag: `<rect x="11" y="33" width="7" height="15" rx="3.5" fill="#fff"/><rect x="46" y="33" width="7" height="15" rx="3.5" fill="#fff"/><path d="M19 27c0-8 6-13 13-13s13 5 13 13v21a6 6 0 0 1-6 6H25a6 6 0 0 1-6-6Z" fill="#fff"/><path d="M19 31c4 4 8.5 5.5 13 5.5S41 35 45 31" fill="none" stroke="#c8a14a" stroke-width="3"/><rect x="27" y="41" width="10" height="8" rx="2.5" fill="#c8a14a"/>`,
+  elnino: `<circle cx="32" cy="23" r="7.5" fill="#fff"/><path d="M12 38c5-5 9-5 13 0s8 5 13 0 9-5 14 0M12 49c5-5 9-5 13 0s8 5 13 0 9-5 14 0" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/>`,
+  flask: `<path d="M26 12h12M28 12v13L16 46a5 5 0 0 0 4.4 7.4h23.2A5 5 0 0 0 48 46L36 25V12" fill="none" stroke="#fff" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M21 40c5 3 9-2 13 0s7 1 9-1v4l3 4H18Z" fill="#fff" opacity=".9"/>`,
+  help: `<circle cx="32" cy="32" r="17" fill="none" stroke="#fff" stroke-width="3.6"/><path d="M26.5 27a5.5 5.5 0 1 1 8.2 4.8c-1.8 1-2.7 2.1-2.7 4" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/><circle cx="32" cy="42" r="2.4" fill="#fff"/>`,
+  download: `<path d="M32 13v24M22 28l10 10 10-10" fill="none" stroke="#fff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 44v5h34v-5" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`,
   time: `<circle cx="32" cy="32" r="16" fill="none" stroke="#fff" stroke-width="3.6"/><path d="M32 23v10l7 5" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>`,
 };
 
@@ -45,6 +49,7 @@ export const COLORS = {
   ok: ["#86efac", "#16a34a"],
   ko: ["#fda4af", "#e11d48"],
   neutral: ["#cbd5e1", "#64748b"],
+  elnino: ["#fcd34d", "#f97316"],
   sky: ["#a5f3fc", "#2563eb"],
 };
 
@@ -71,6 +76,34 @@ export function icon(name, colors = COLORS.sky, size = 56) {
 export function glyph(name, size = 22, color = "#fff") {
   const body = (G[name] || "").replaceAll("#fff", color);
   return `<svg class="gly" viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true">${body}</svg>`;
+}
+
+
+/** Retrato de un vecino del valle, con su sombrero o chullo (mismo estilo que el de Inti). */
+export function portrait(L, size = 52) {
+  const id = `p${++uid}`, skin = "#c58a5c", hair = L.age ? "#bdb6ac" : L.hair || "#1c120c";
+  const hat = L.hat === "sombrero"
+    ? `<ellipse cx="32" cy="22" rx="20" ry="4.5" fill="${L.hatColor}"/><path d="M22 22c0-9 3-13 10-13s10 4 10 13Z" fill="${L.hatColor}"/><rect x="22" y="17.5" width="20" height="3.5" fill="${L.band}"/>`
+    : L.hat === "chullo"
+      ? `<path d="M19 27c0-10 6-16 13-16s13 6 13 16Z" fill="${L.hatColor}"/><path d="M19.5 24h25" stroke="${L.accent}" stroke-width="2.6"/><path d="M20 20.5h24" stroke="${L.band}" stroke-width="2" stroke-dasharray="3 2"/><circle cx="32" cy="10" r="3.2" fill="${L.accent}"/>`
+      : L.hat === "casco"
+        ? `<path d="M19 27c0-9 6-14 13-14s13 5 13 14Z" fill="${L.hatColor}"/><rect x="17" y="25.5" width="30" height="3" rx="1.5" fill="${L.hatColor}"/>`
+        : `<path d="M20 31c0-11 5-16 12-16s12 5 12 16c-3-5-7-7-12-7s-9 2-12 7Z" fill="${hair}"/>`;
+  return `<svg viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true">
+    <defs><clipPath id="${id}c"><circle cx="32" cy="32" r="30"/></clipPath></defs>
+    <circle cx="32" cy="32" r="30" fill="${L.bg}"/>
+    <g clip-path="url(#${id}c)">
+      ${L.braids ? `<rect x="17" y="30" width="5" height="22" rx="2.5" fill="${hair}"/><rect x="42" y="30" width="5" height="22" rx="2.5" fill="${hair}"/>` : ""}
+      <path d="M8 64c2-12 12-18 24-18s22 6 24 18Z" fill="${L.top}"/>
+      ${L.shawl ? `<path d="M12 60c4-8 11-12 20-12s16 4 20 12" fill="none" stroke="${L.shawl}" stroke-width="6"/>` : `<path d="M14 56h36" stroke="${L.accent}" stroke-width="3"/>`}
+      <ellipse cx="32" cy="34" rx="12" ry="13" fill="${skin}"/>
+      <circle cx="27.5" cy="34" r="1.8" fill="#2b1a10"/><circle cx="36.5" cy="34" r="1.8" fill="#2b1a10"/>
+      <path d="M27.5 40c2.6 2.4 6.4 2.4 9 0" stroke="#2b1a10" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+      ${L.age ? `<path d="M28 38.6h8" stroke="#e5e0d8" stroke-width="2.2" stroke-linecap="round"/>` : ""}
+      ${hat}
+    </g>
+    <circle cx="32" cy="32" r="30" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="2"/>
+  </svg>`;
 }
 
 /** Retrato de Inti, el guardián del río (chullo andino). */

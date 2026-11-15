@@ -1,10 +1,98 @@
 import * as THREE from "./vendor/three.module.js";
-import { icon, glyph, avatar, COLORS } from "./icons.js?v=20261115f";
-import { createAudio } from "./audio.js?v=20261115f";
-import { buildInti, buildCamelid, buildCondor, buildVizcacha, buildPuya, buildQuenua, buildTool, heartSprite, weave } from "./actors.js?v=20261115f";
+import { icon, glyph, avatar, portrait, COLORS } from "./icons.js";
+import { t, vt, locale, toggleLang, onLang, applyStatic, getLang, unitT } from "./i18n.js";
+import { initLab, openLab } from "./lab.js";
+import { persona, personaLook, quechua } from "./personas.js";
+import { makeCard } from "./card.js";
+import { autoGloss } from "./glosario.js";
+import { createAudio } from "./audio.js";
+import { buildInti, buildCamelid, buildCondor, buildVizcacha, buildPuya, buildQuenua, buildTool, heartSprite, weave, buildVillager } from "./actors.js";
 import { mergeGeometries, mergeVertices } from "./vendor/addons/utils/BufferGeometryUtils.js";
 
 const CASE = window.CASE || { vars: [] };
+// ---------------------------------------------------------------- textos del juego (ES / EN)
+// Los textos compartidos con el explorador viven en i18n.js; aquí van los del mundo 3D.
+const GT = {
+  es: {
+    intro: (p) => [
+      "¡Hola, detective! Soy Inti, guardián del río Santa.",
+      "Detrás de mí está la Cordillera Blanca. Sus glaciares dan agua a todo este valle.",
+      "La gente dice que el río ya no es el mismo. ¿Será cierto o solo fueron años malos?",
+      `La NASA mide este valle desde el espacio y dejó ${p.n} pistas a lo largo del río.`,
+      "Toma este termómetro. Para medir en una pista tienes que llevar la herramienta en la mano.",
+      "La brújula de arriba te marca el camino. Y explora: si ves un brillo dorado, acércate.",
+    ],
+    intro_zone: (p) => [
+      "¡Hola, detective! Soy Inti, guardián del río.",
+      "Hoy investigamos tu zona con los datos que cargaste desde NASA Giovanni.",
+      `La NASA mide tu zona desde el espacio y dejó ${p.n} pistas a lo largo del río.`,
+      "Toma este termómetro. Para medir en una pista tienes que llevar la herramienta en la mano.",
+      "La brújula de arriba te marca el camino.",
+    ],
+    talk_first: "Mira la brújula de arriba: el ícono te marca hacia dónde ir y a cuántos metros.",
+    talk_left: (p) => `¡Vas bien! Te falta${p.n > 1 ? "n" : ""} ${p.n} pista${p.n > 1 ? "s" : ""}.`,
+    talk_gold: "Y si ves un brillo dorado, acércate: hay cosas por descubrir.",
+    obj_inti: "Vuelve con Inti", obj_inti_hint: "Inti te espera para cerrar el caso.",
+    obj_tool: (p) => `Busca ${p.the}`, obj_station: (p) => `Pista ${p.i} · ${p.station}`,
+    obj_hint_tool: (p) => `Sigue el haz de luz. Al llegar, lleva ${p.the} en la mano para medir.`,
+    obj_hint: "Sigue el haz de luz hasta la estación.",
+    k_zone: "Pista · la brújula marca la zona", k_obj: "Objetivo · sigue la brújula",
+    here: "aquí",
+    p_equip: (p) => `Equipa ${p.the}`, p_measure: (p) => `Medir con ${p.the}`, p_need: (p) => `Necesitas ${p.the}`, p_take: (p) => `Tomar ${p.the}`,
+    p_pet: (p) => `Acariciar a la ${p.a}`, p_bino: "Usar los binoculares", p_talk: (p) => `Hablar con ${p.name}`,
+    k_new_tool: "Nueva herramienta", k_missing: "Te falta una herramienta", k_equip: "Llévala en la mano",
+    equip_key: (p) => `Pulsa la tecla ${p.n} o haz clic en la barra de abajo.`, equip_touch: "Tócala en la barra de herramientas.",
+    k_disc: (p) => `Descubrimiento ${p.n} de ${p.m} · +25`, k_seen: "Ya lo descubriste",
+    insp_key: "E · continuar", insp_touch: "Toca para continuar",
+    bag: "Mochila", bag_tools: (p) => `Herramientas · ${p.n} de ${p.m}`, bag_disc: (p) => `Descubrimientos · ${p.n} de ${p.m}`,
+    keep_exploring: "Sigue explorando el valle.", hot_empty: "Aún no la tienes",
+    bino_key: "Arrastra para mirar · rueda del ratón para acercar · E para salir", bino_touch: "Arrastra para mirar · usa + y − para acercar", bino_exit: "Bajar los binoculares",
+    measuring: (p) => `Midiendo con ${p.the}…`, measuring_sat: "Leyendo los datos del satélite…", comparing: (p) => `Comparando con ${p.n} años de datos de la NASA`,
+    animals: { llama: "llama", alpaca: "alpaca" },
+    zone_sign: "Datos de tu zona",
+  },
+  en: {
+    intro: (p) => [
+      "Hello, detective! I'm Inti, guardian of the Santa River.",
+      "Behind me is the Cordillera Blanca. Its glaciers feed this whole valley.",
+      "People say the river is not what it used to be. Is it true, or were they just bad years?",
+      `NASA measures this valley from space and left ${p.n} clues along the river.`,
+      "Take this thermometer. To measure at a clue you must hold the tool in your hand.",
+      "The compass at the top shows the way. And explore: if you see a golden glow, go closer.",
+    ],
+    intro_zone: (p) => [
+      "Hello, detective! I'm Inti, guardian of the river.",
+      "Today we investigate your area with the data you loaded from NASA Giovanni.",
+      `NASA measures your area from space and left ${p.n} clues along the river.`,
+      "Take this thermometer. To measure at a clue you must hold the tool in your hand.",
+      "The compass at the top shows the way.",
+    ],
+    talk_first: "Look at the compass at the top: the icon shows where to go and how many metres away.",
+    talk_left: (p) => `Good job! ${p.n} clue${p.n > 1 ? "s" : ""} left.`,
+    talk_gold: "And if you see a golden glow, go closer: there is a lot to discover.",
+    obj_inti: "Go back to Inti", obj_inti_hint: "Inti is waiting to close the case.",
+    obj_tool: (p) => `Find ${p.the}`, obj_station: (p) => `Clue ${p.i} · ${p.station}`,
+    obj_hint_tool: (p) => `Follow the beam of light. When you arrive, hold ${p.the} to measure.`,
+    obj_hint: "Follow the beam of light to the station.",
+    k_zone: "Hint · the compass marks the area", k_obj: "Goal · follow the compass",
+    here: "here",
+    p_equip: (p) => `Equip ${p.the}`, p_measure: (p) => `Measure with ${p.the}`, p_need: (p) => `You need ${p.the}`, p_take: (p) => `Take ${p.the}`,
+    p_pet: (p) => `Pet the ${p.a}`, p_bino: "Use the binoculars", p_talk: (p) => `Talk to ${p.name}`,
+    k_new_tool: "New tool", k_missing: "A tool is missing", k_equip: "Hold it in your hand",
+    equip_key: (p) => `Press key ${p.n} or click the bar below.`, equip_touch: "Tap it in the tool bar.",
+    k_disc: (p) => `Discovery ${p.n} of ${p.m} · +25`, k_seen: "Already discovered",
+    insp_key: "E · continue", insp_touch: "Tap to continue",
+    bag: "Backpack", bag_tools: (p) => `Tools · ${p.n} of ${p.m}`, bag_disc: (p) => `Discoveries · ${p.n} of ${p.m}`,
+    keep_exploring: "Keep exploring the valley.", hot_empty: "You don't have it yet",
+    bino_key: "Drag to look · mouse wheel to zoom · E to leave", bino_touch: "Drag to look · use + and − to zoom", bino_exit: "Lower the binoculars",
+    measuring: (p) => `Measuring with ${p.the}…`, measuring_sat: "Reading the satellite data…", comparing: (p) => `Comparing with ${p.n} years of NASA data`,
+    animals: { llama: "llama", alpaca: "alpaca" },
+    zone_sign: "Your area data",
+  },
+};
+const g = (k, p) => { const L = GT[getLang()] || GT.es, v = L[k] ?? GT.es[k] ?? k; return typeof v === "function" ? v(p || {}) : v; };
+const tr = (o) => (o && typeof o === "object" ? o[getLang()] ?? o.es : o);   // { es, en } -> texto del idioma actual
+
 const VARS = CASE.vars;
 const $ = (id) => document.getElementById(id);
 
@@ -190,9 +278,24 @@ scene.add(terrain);
 
 const noiseCache = new Float32Array(pos.count);
 for (let i = 0; i < pos.count; i++) noiseCache[i] = fbm(pos.getX(i) * 0.08 + 3, pos.getZ(i) * 0.08);
-let snowAlt = BASE_SNOW;
+// Con datos de otra zona el paisaje se adapta a su clima medio, comparado con la cuenca del Santa:
+// nieve según la temperatura, suelo según la lluvia y caudal según el agua subterránea o la escorrentía.
+const ZCLIM = (() => {
+  if (!window.ZONE || !window.CASE_DEFAULT) return null;
+  const m = (vars, id) => { const v = vars.find((q) => q.id === id); return v && v.annual && v.annual.length ? v.annual.reduce((a, q) => a + q[1], 0) / v.annual.length : null; };
+  const Z = window.CASE.vars, S = window.CASE_DEFAULT.vars, r = (id) => { const a = m(Z, id), b = m(S, id); return a != null && b ? a / b : null; };
+  const tz = m(Z, "temp"), ts = m(S, "temp");
+  return { dT: tz != null && ts != null ? tz - ts : 0, rain: r("rain"), water: r("ground") ?? r("runoff") ?? r("rain") };
+})();
+const SNOW0 = BASE_SNOW + (ZCLIM ? Math.max(-600, Math.min(4000, ZCLIM.dT * 154)) : 0);   // ~154 m por °C
+const BASE_DRY = ZCLIM && ZCLIM.rain != null ? Math.max(0, Math.min(0.9, (1 - ZCLIM.rain) * 1.1)) : 0;
+const RIVER_K = ZCLIM && ZCLIM.water != null ? Math.max(0.45, Math.min(1.25, Math.pow(ZCLIM.water, 0.5))) : 1;
+let snowAlt = SNOW0;
+let dryness = BASE_DRY;   // 0 = época de lluvias, 1 = época seca (pasto amarillento)
 
+let lastPaint = "";
 function paintTerrain() {
+  const key = `${snowAlt.toFixed(1)}|${dryness}`; if (key === lastPaint) return; lastPaint = key;
   const nrm = tGeo.attributes.normal;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
@@ -200,9 +303,10 @@ function paintTerrain() {
     const dryT = smooth(3500, 4150, alt + (n - 0.5) * 300);
     let g = 1 - dryT, d = dryT, r = Math.max(smooth(4300, 4800, alt), smooth(0.36, 0.6, steep)), s = 0;
     g *= 1 - r; d *= 1 - r;
+    { const gs = g * dryness; g -= gs; d += gs; }
     if (ad < 5 && y < WATER(z) + 1.0) { g = 0; d = 0.45; r = 0.55; }          // orilla pedregosa
     let tr = 1 + (n - 0.5) * 0.28, tg = tr, tb = tr;
-    const line = snowAlt + (n - 0.5) * 260, base = BASE_SNOW + (n - 0.5) * 260;
+    const line = snowAlt + (n - 0.5) * 260, base = SNOW0 + (n - 0.5) * 260;
     if (alt > line) { s = steep > 0.72 ? 0.45 : 1; r = 1 - s; g = d = 0; tr = tg = tb = 1; }
     else if (alt > base) { g = d = 0; r = 1; tr = 1.35; tg = 0.7; tb = 0.42; }  // nieve perdida
     else if (alt > line - 80) { s = 0.35; }
@@ -215,6 +319,7 @@ function paintTerrain() {
 paintTerrain();
 
 // ---------- río (refleja el cielo) ----------
+let riverMesh = null, riverParams = null;
 const waterTex = (() => {
   const c = document.createElement("canvas"); c.width = 64; c.height = 256;
   const g = c.getContext("2d");
@@ -238,11 +343,23 @@ const waterTex = (() => {
   g.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
   g.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
   g.setIndex(idx); g.computeVertexNormals();
-  const water = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: waterTex, color: "#b9dfe6", roughness: 0.06, metalness: 0.1,
+  riverParams = { z0, z1, seg, half };
+  const water = riverMesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: waterTex, color: "#b9dfe6", roughness: 0.06, metalness: 0.1,
     transparent: true, opacity: 0.9, envMapIntensity: 1.3 }));
   water.receiveShadow = true;
   scene.add(water);
 }
+// El río puede ensancharse o secarse (máquina del tiempo, época seca y datos de otra zona)
+function setRiver(wf, drop) {
+  if (!riverMesh) return;
+  const p = riverMesh.geometry.attributes.position, { z0, z1, seg, half } = riverParams;
+  for (let k = 0; k <= seg; k++) {
+    const z = z0 + ((z1 - z0) * k) / seg, x = riverX(z), y = WATER(z) - drop, h = half * wf * RIVER_K;
+    p.setXYZ(k * 2, x - h, y, z); p.setXYZ(k * 2 + 1, x + h, y, z);
+  }
+  p.needsUpdate = true; riverMesh.geometry.computeBoundingSphere();
+}
+if (RIVER_K !== 1) setRiver(1, (1 - Math.min(1, RIVER_K)) * 0.6);
 
 // ---------- vegetación, rocas y pueblo ----------
 function displace(geo, amt, freq, seed = 0, soft = false) {
@@ -592,14 +709,14 @@ function buildOpenHouse({ x, z, rot, w = 6, d = 5, h = 2.7, wall = "#f4efe6", zo
     for (const lz of [-0.68, 0.68]) for (const lx of [-0.2, 0.2]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.5, 0.06), wood); l.position.set(lx, 0.25, lz); bench.add(l); }
     g.add(bench);
     itemSpot = W3(bx - 0.36, 0.17, bz);
-    look = { pos: W3(px, 0, -d / 2 + 1.2), focus: W3(px, 1.36, -d / 2 + T), from: W3(px, 1.5, -d / 2 + T + 1.6), label: "Mirar el cuadro" };
+    look = { pos: W3(px, 0, -d / 2 + 1.2), focus: W3(px, 1.36, -d / 2 + T), from: W3(px, 1.5, -d / 2 + T + 1.6), label: { es: "Mirar el cuadro", en: "Look at the painting" } };
   } else {
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.88), new THREE.MeshBasicMaterial({ map: screenTexture() })); scr.position.set(table.position.x, 1.55, -d / 2 + T + 0.05);   // por delante del marco
     const bezel = new THREE.Mesh(new THREE.BoxGeometry(1.62, 1.0, 0.05), new THREE.MeshStandardMaterial({ color: "#111827", roughness: 0.4 })); bezel.position.set(table.position.x, 1.55, -d / 2 + T + 0.005);
     g.add(bezel, scr);
     [["#e8eef3", -0.5], ["#f2b632", -0.1], ["#2f5f8a", 0.35]].forEach(([c, ox]) => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.2, 0.3), new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 })); b.position.set(table.position.x + ox, 0.92, table.position.z); g.add(b); });
     const stool = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.2, 0.5, 14), wood); stool.position.set(-w * 0.22, 0.25, 0.1); g.add(stool); solids.push([stool.position.x, stool.position.z, 0.2, 0.2]);
-    look = { pos: W3(table.position.x, 0, -d / 2 + 1.5), focus: W3(table.position.x, 1.32, -d / 2 + T), from: W3(table.position.x, 1.46, -d / 2 + T + 1.6), label: "Revisar la pantalla" };
+    look = { pos: W3(table.position.x, 0, -d / 2 + 1.5), focus: W3(table.position.x, 1.32, -d / 2 + T), from: W3(table.position.x, 1.46, -d / 2 + T + 1.6), label: { es: "Revisar la pantalla", en: "Check the screen" } };
   }
   g.traverse((o) => { if (o.isMesh) { o.castShadow = o !== floor; o.receiveShadow = true; } });
   scene.add(g);
@@ -630,10 +747,38 @@ buildHouses();
 const LAYOUT = {
   temp: { side: 15, prop: "thermo" },
   rain: { side: -13, prop: "cloud" },
-  snow: { side: 15, prop: "crystal" },
+  snow: { side: 15, prop: "snow" },
   ground: { side: 12, prop: "well" },
   runoff: { side: 0, prop: "bridge" },
+  elnino: { side: -13, prop: "buoy" },
 };
+
+// ---- Pista falsa: El Niño (usa la serie anual de lluvia ya cargada) ----
+function median(a) { const q = [...a].sort((x, y) => x - y), m = q.length >> 1; return q.length % 2 ? q[m] : (q[m - 1] + q[m]) / 2; }
+function senFit(pts) {   // pendiente de Sen e intercepto robusto de una serie [[año, valor], ...]
+  const sl = [];
+  for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) sl.push((pts[j][1] - pts[i][1]) / (pts[j][0] - pts[i][0]));
+  const m = median(sl);
+  return { m, b: median(pts.map((q) => q[1] - m * q[0])) };
+}
+function ninoInfo() {
+  const rain = VARS.find((v) => v.id === "rain");
+  if (!rain || !rain.annual || rain.annual.length < 8) return null;
+  const a = rain.annual, pk = a.reduce((x, y) => (y[1] > x[1] ? y : x));
+  const w = pk[0] + 1, win = a.filter((q) => q[0] <= w);
+  if (win.length < 5 || w >= a[a.length - 1][0]) return null;
+  const f1 = senFit(win), f2 = senFit(a);
+  if (!(f1.m > 0 && f2.m < 0)) return null;     // solo hay lección si el año extremo engaña a la tendencia
+  const mean = a.reduce((x, q) => x + q[1], 0) / a.length;
+  const low = a.filter((q) => q[0] > pk[0]).reduce((x, y) => (y[1] < x[1] ? y : x));
+  return { a, win, w, f1, f2, peak: pk[0], mm: pk[1], pct: (pk[1] / mean - 1) * 100, first: a[0][0], last: a[a.length - 1][0], low: low[1], lowYear: low[0] };
+}
+const NINO = window.ZONE ? null : ninoInfo();   // la estación de El Niño es específica de la cuenca del Santa
+const ELNINO = NINO ? { id: "elnino", kind: "elnino", name: "El Niño", station: "Estación del Niño", direction: "down", start: NINO.first, end: NINO.last, certainty: 3 } : null;
+const ENTRIES = [];
+VARS.forEach((v) => { ENTRIES.push(v); if (ELNINO && v.id === "rain") ENTRIES.push(ELNINO); });
+// Posición de cada estación a lo largo del valle, de arriba hacia abajo; la última queda al fondo.
+const STATION_Z = { temp: 122, rain: 70, elnino: 32, snow: -10, ground: -60, runoff: -140 };
 const stations = [];
 function beamMat(color) {   // haz de luz que se desvanece al tocar el suelo y hacia arriba
   return new THREE.ShaderMaterial({
@@ -702,6 +847,26 @@ function buildProp(kind, color) {
       b.position.y = k * 0.5; gauge.add(b);
     }
     gauge.position.set(2.2, -0.8, 2.2); g.add(gauge);
+  } else if (kind === "buoy") {   // boya oceánica: El Niño nace en el mar
+    const ped = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.5, 0.9, 10), stone); ped.position.y = 0.45;
+    const fl = new THREE.Group(); fl.position.y = 2.2;
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.15, 2, 18), new THREE.MeshStandardMaterial({ color: "#f97316", roughness: 0.5 }));
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 0.45, 18), new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.5 })); band.position.y = 0.15;
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 2.6, 8), new THREE.MeshStandardMaterial({ color: "#e5e7eb", metalness: 0.5, roughness: 0.3 })); mast.position.y = 2.2;
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 12), M(color, 1.2)); lamp.position.y = 3.6;
+    fl.add(body, band, mast, lamp); g.add(ped, fl);
+    g.userData.anim = (tt) => { fl.rotation.z = Math.sin(tt * 1.3) * 0.07; fl.rotation.x = Math.cos(tt * 1.1) * 0.05; fl.position.y = 2.2 + Math.sin(tt * 1.8) * 0.15; lamp.scale.setScalar(1 + 0.15 * Math.sin(tt * 4)); };
+  } else if (kind === "snow") {   // estaca de nieve sobre un montículo, con un copo que flota
+    const ped = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.6, 0.7, 10), stone); ped.position.y = 0.35;
+    const mound = new THREE.Mesh(new THREE.SphereGeometry(1.2, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ map: TX.snow, roughness: 0.9, color: "#ffffff" })); mound.position.y = 0.7; mound.scale.y = 0.55;
+    const stake = new THREE.Group(); stake.position.set(0.3, 0.7, 0);
+    for (let k = 0; k < 8; k++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.45, 0.16), new THREE.MeshStandardMaterial({ color: k % 2 ? "#ffffff" : "#e11d48", roughness: 0.6 })); b.position.y = 0.225 + k * 0.45; stake.add(b); }
+    const flake = new THREE.Group(); flake.position.y = 5.2;
+    const fm = new THREE.MeshStandardMaterial({ color: "#eaf4ff", emissive: "#9cc9ff", emissiveIntensity: 0.9, roughness: 0.2 });
+    for (let k = 0; k < 3; k++) { const arm = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.16, 0.16), fm); arm.rotation.z = (k * Math.PI) / 3; flake.add(arm);
+      for (const sx of [-0.75, 0.75]) { const tip = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.12, 0.12), fm); tip.position.set(Math.cos((k * Math.PI) / 3) * sx, Math.sin((k * Math.PI) / 3) * sx, 0); tip.rotation.z = (k * Math.PI) / 3 + Math.PI / 4; flake.add(tip); } }
+    g.add(ped, mound, stake, flake);
+    g.userData.anim = (tt) => { flake.rotation.y = tt * 0.8; flake.position.y = 5.2 + Math.sin(tt * 1.6) * 0.25; };
   } else {
     const cr = new THREE.Mesh(new THREE.OctahedronGeometry(1.4, 0), M(color, 0.8)); cr.position.y = 3;
     g.add(cr); g.userData.anim = (t) => { cr.rotation.y = t; cr.position.y = 3 + Math.sin(t * 2) * 0.3; };
@@ -709,9 +874,9 @@ function buildProp(kind, color) {
   return g;
 }
 
-VARS.forEach((v, i) => {
+ENTRIES.forEach((v, i) => {
   const lay = LAYOUT[v.id] || { side: i % 2 ? -12 : 12, prop: "crystal" };
-  const z = [122, 42, -38, -140][i] ?? 122 - i * 80;   // la última pista queda más al fondo del valle
+  const z = window.ZONE ? [122, 60, -10, -70, -140][i] ?? 122 - i * 60 : STATION_Z[v.id] ?? 122 - i * 50;
   const x = riverX(z) + lay.side;
   const color = (COLORS[v.id] || COLORS.sky)[1];
   const group = new THREE.Group();
@@ -731,7 +896,7 @@ VARS.forEach((v, i) => {
   const ring = new THREE.Mesh(ringGeo, glow(color, 0.5));
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.75, 70, 20, 1, true), beamMat(color));
   if (lay.prop === "bridge") addFloor(x, z, 6.5, 1.5, prop.rotation.y, y + 1.48);
-  else addCircle(x, z, { thermo: 1.8, cloud: 1.6, well: 2.2 }[lay.prop] || 1.5);
+  else addCircle(x, z, { thermo: 1.8, cloud: 1.6, well: 2.2, buoy: 1.6, snow: 1.7 }[lay.prop] || 1.5);
   beam.position.y = 35;
   group.add(ring, beam);
   scene.add(group);
@@ -742,7 +907,40 @@ VARS.forEach((v, i) => {
   stations.push({ v, i, group, prop, ring, beam, color, pos: new THREE.Vector3(x, y, z), stand: new THREE.Vector2(sx, sz), solved: false, guess: null });
 });
 
-const KEEP_CLEAR = [[riverX(173) + 8, 173, 22], [inti.position.x, inti.position.z, 16], ...HOUSES.map((h) => [h.position.x, h.position.z, 7]),
+const VILLAGERS = [];
+stations.forEach((s) => {
+  const look = personaLook(s.v.id), who = persona(s.v.id);
+  if (!look || !who) return;
+  const v = buildVillager(look);
+  // al lado de donde se para el jugador (no detrás de la estación) y siempre en tierra firme
+  const dx = s.stand.x - s.pos.x, dz = s.stand.y - s.pos.z, d = Math.hypot(dx, dz) || 1;
+  let fx = s.stand.x + (dx / d) * 1.2 + (dz / d) * 3.4, fz = s.stand.y + (dz / d) * 1.2 - (dx / d) * 3.4;
+  const off = fx - riverX(fz); if (Math.abs(off) < 6.5) fx = riverX(fz) + Math.sign(off || 1) * 6.5;
+  v.group.position.set(fx, terrainH(fx, fz), fz);
+  scene.add(v.group); addCircle(fx, fz, 0.5);
+  VILLAGERS.push({ v, s, id: s.v.id, x: fx, z: fz, yaw: Math.atan2(s.stand.x - fx, s.stand.y - fz), talked: false });
+});
+
+// Cartel con el nombre de la zona cuando se juega con datos propios
+if (window.ZONE) {
+  const c = document.createElement("canvas"); c.width = 512; c.height = 192;
+  const cx = c.getContext("2d");
+  cx.fillStyle = "#5b3a24"; cx.fillRect(0, 0, 512, 192); cx.fillStyle = "#7a5233"; cx.fillRect(10, 10, 492, 172);
+  cx.fillStyle = "#fde68a"; cx.textAlign = "center"; cx.font = "600 30px Inter, sans-serif"; cx.fillText(g("zone_sign"), 256, 62);
+  let name = (window.ZONE.name || "").slice(0, 60), fs = 44; cx.fillStyle = "#ffffff";
+  do { cx.font = `700 ${fs}px Inter, sans-serif`; fs -= 2; } while (cx.measureText(name).width > 470 && fs > 18);
+  cx.fillText(name || "-", 256, 128);
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
+  const sign = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: "#5b3a24" });
+  const board = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.6, 0.12), [wood, wood, wood, wood, new THREE.MeshStandardMaterial({ map: tx }), wood]); board.position.y = 2.3;
+  [-1.6, 1.6].forEach((x) => { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 3, 6), new THREE.MeshStandardMaterial({ color: "#4a2f1d" })); p.position.set(x, 1.5, -0.1); sign.add(p); });
+  sign.add(board);
+  const sx = riverX(160) + 12, sz = 160;
+  sign.position.set(sx, terrainH(sx, sz) - 0.1, sz); sign.rotation.y = 0.5;
+  scene.add(sign); addCircle(sx, sz, 2.2);
+}
+
+const KEEP_CLEAR = [[riverX(173) + 8, 173, 22], ...VILLAGERS.map((q) => [q.x, q.z, 4]), [inti.position.x, inti.position.z, 16], ...HOUSES.map((h) => [h.position.x, h.position.z, 7]),
   ...stations.map((s) => [s.pos.x, s.pos.z, 16]), ...stations.map((s) => [s.stand.x, s.stand.y, 12]),
   ...OPEN_HOUSES.flatMap((h) => [[h.outside.x, h.outside.z, 8], [h.center.x, h.center.z, 8]]), ...Object.values(SPOTS).map((p) => [p.x, p.z, 9]),
   [SPOTS.quenua.x, SPOTS.quenua.z, 30], [SPOTS.mirador.x + 6, SPOTS.mirador.z, 12],
@@ -752,37 +950,55 @@ scatter();
 // =====================================================================
 // Vida del valle: herramientas, descubrimientos y animales
 // =====================================================================
-const TOOLS = {
-  termometro: { name: "Termómetro", icon: "temp", desc: "Mide la temperatura del aire." },
-  pluviometro: { name: "Pluviómetro", icon: "rain", desc: "Junta la lluvia para saber cuántos milímetros cayeron." },
-  sonda: { name: "Sonda de nivel", art: "la", icon: "ground", desc: "Baja al pozo y mide a qué profundidad está el agua subterránea." },
-  correntometro: { name: "Correntómetro", icon: "runoff", desc: "Su hélice gira con la corriente y mide cuánta agua pasa." },
+const TOOLS_T = {
+  termometro: { icon: "temp", es: { name: "Termómetro", art: "el", desc: "Mide la temperatura del aire." }, en: { name: "Thermometer", desc: "Measures the air temperature." } },
+  pluviometro: { icon: "rain", es: { name: "Pluviómetro", art: "el", desc: "Junta la lluvia para saber cuántos milímetros cayeron." }, en: { name: "Rain gauge", desc: "Collects rain to tell how many millimetres fell." } },
+  sonda: { icon: "ground", es: { name: "Sonda de nivel", art: "la", desc: "Baja al pozo y mide a qué profundidad está el agua subterránea." }, en: { name: "Water level probe", desc: "Goes down the well and measures how deep the groundwater is." } },
+  correntometro: { icon: "runoff", es: { name: "Correntómetro", art: "el", desc: "Su hélice gira con la corriente y mide cuánta agua pasa." }, en: { name: "Current meter", desc: "Its propeller spins with the current and measures how much water flows." } },
 };
-const SLOTS = Object.keys(TOOLS);
-const the = (k) => `${TOOLS[k].art || "el"} ${TOOLS[k].name.toLowerCase()}`;
+const TOOLS = new Proxy({}, {   // TOOLS[k] -> { name, desc, art, icon } en el idioma actual
+  get: (_o, k) => (TOOLS_T[k] ? { icon: TOOLS_T[k].icon, ...(TOOLS_T[k][getLang()] || TOOLS_T[k].es) } : undefined),
+  ownKeys: () => Reflect.ownKeys(TOOLS_T), getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }),
+});
+const SLOTS = Object.keys(TOOLS_T);
+const the = (k) => (getLang() === "en" ? `the ${TOOLS[k].name.toLowerCase()}` : `${TOOLS[k].art || "el"} ${TOOLS[k].name.toLowerCase()}`);
 const TOOL_FOR = { temp: "termometro", rain: "pluviometro", ground: "sonda", runoff: "correntometro" };
 // Dónde está escondida cada herramienta: la pista apunta a la zona, no al objeto.
 const HIDE = {
-  termometro: { zone: () => inti.position, ico: "search", hint: "Inti te lo entrega al empezar." },
-  pluviometro: { zone: () => OPEN_HOUSES[0].outside, ico: "home", hint: "La familia Quispe guarda uno en casa. Busca el letrero y el farol encendido, y mira bajo la banca." },
-  sonda: { zone: () => SPOTS.quenua, ico: "leaf", hint: "Un guardaparque la dejó colgada en el bosque de queñuas: los árboles de corteza roja, al fondo de la quebrada." },
-  correntometro: { zone: () => SPOTS.rocas, ico: "runoff", hint: "Se le cayó a un técnico al cruzar el río. Quedó atrapado entre las rocas de la orilla, junto al hito de piedra." },
+  termometro: { zone: () => inti.position, ico: "search", hint: { es: "Inti te lo entrega al empezar.", en: "Inti gives it to you at the start." } },
+  pluviometro: { zone: () => OPEN_HOUSES[0].outside, ico: "home", hint: { es: "La familia Quispe guarda uno en casa. Busca el letrero y el farol encendido, y mira bajo la banca.", en: "The Quispe family keeps one at home. Look for the sign and the lit lantern, and check under the bench." } },
+  sonda: { zone: () => SPOTS.quenua, ico: "leaf", hint: { es: "Un guardaparque la dejó colgada en el bosque de queñuas: los árboles de corteza roja, al fondo de la quebrada.", en: "A park ranger left it hanging in the queñua forest: the trees with red bark, at the end of the ravine." } },
+  correntometro: { zone: () => SPOTS.rocas, ico: "runoff", hint: { es: "Se le cayó a un técnico al cruzar el río. Quedó atrapado entre las rocas de la orilla, junto al hito de piedra.", en: "A technician dropped it crossing the river. It got stuck between the rocks on the bank, next to the stone marker." } },
 };
 const inventory = new Set();
 
-const DISC = [
-  { id: "llama", name: "Llama", ico: "paw", col: COLORS.temp, fact: "Las llamas se domesticaron en los Andes hace miles de años. Todavía cargan bultos por los caminos de altura." },
-  { id: "alpaca", name: "Alpaca", ico: "paw", col: COLORS.star, fact: "La alpaca es más pequeña que la llama. Su fibra es una de las más finas y abrigadoras del mundo." },
-  { id: "vizcacha", name: "Vizcacha", ico: "paw", col: COLORS.neutral, fact: "La vizcacha es pariente de la chinchilla. Vive entre las rocas y sale a tomar el sol por las mañanas." },
-  { id: "condor", name: "Cóndor andino", ico: "bird", col: COLORS.sky, fact: "Sus alas abiertas miden más de 3 metros. Planea casi sin aletear, aprovechando el aire caliente que sube por las laderas." },
-  { id: "huascaran", name: "Nevado Huascarán", ico: "mountain", col: COLORS.snow, fact: "Con unos 6 768 m es la montaña más alta del Perú. Es parte del Parque Nacional Huascarán, Patrimonio de la Humanidad." },
-  { id: "puya", name: "Puya Raimondi", ico: "leaf", col: COLORS.ok, fact: "La reina de los Andes puede tardar décadas en florecer. Lanza una espiga de unos 10 metros con miles de flores y luego muere." },
-  { id: "quenua", name: "Bosque de queñuas", ico: "leaf", col: COLORS.ground, fact: "Las queñuas están entre los árboles que crecen a mayor altitud en el mundo: viven por encima de los 4 000 m, donde casi ningún otro árbol sobrevive. Sus bosques guardan agua y protegen el suelo." },
-  { id: "ichu", name: "Choza con techo de ichu", ico: "home", col: COLORS.star, fact: "El ichu es la paja de la puna. Alimenta al ganado y con él se techan las casas desde hace siglos." },
-  { id: "rio", name: "Río Santa", ico: "runoff", col: COLORS.rain, fact: "El Santa baja hasta el Pacífico. Su agua mueve la central del Cañón del Pato y riega proyectos en la costa como Chavimochic." },
-  { id: "casa", name: "El cuadro del nevado", ico: "home", col: COLORS.temp, fact: "La familia pintó el mismo nevado en 1990 y en 2024. Según el inventario de glaciares del INAIGEM, la Cordillera Blanca perdió más de un tercio de su hielo desde los años sesenta." },
-  { id: "caseta", name: "La temperatura del valle", ico: "chart", col: COLORS.sky, fact: (() => { const v = VARS.find((x) => x.id === "temp"); return v ? `La línea sube: el valle pasó de ${v.before.toFixed(1)} °C a ${v.now.toFixed(1)} °C en promedio entre ${v.start} y ${v.end}.` : "La línea muestra cómo cambió la temperatura del valle con los años."; })() },
+const DISC_T = [
+  { id: "llama", ico: "paw", col: COLORS.temp, es: ["Llama", "Las llamas se domesticaron en los Andes hace miles de años. Todavía cargan bultos por los caminos de altura."],
+    en: ["Llama", "Llamas were domesticated in the Andes thousands of years ago. They still carry loads along the high trails."] },
+  { id: "alpaca", ico: "paw", col: COLORS.star, es: ["Alpaca", "La alpaca es más pequeña que la llama. Su fibra es una de las más finas y abrigadoras del mundo."],
+    en: ["Alpaca", "The alpaca is smaller than the llama. Its fibre is one of the finest and warmest in the world."] },
+  { id: "vizcacha", ico: "paw", col: COLORS.neutral, es: ["Vizcacha", "La vizcacha es pariente de la chinchilla. Vive entre las rocas y sale a tomar el sol por las mañanas."],
+    en: ["Vizcacha", "The vizcacha is a relative of the chinchilla. It lives among the rocks and comes out to sunbathe in the morning."] },
+  { id: "condor", ico: "bird", col: COLORS.sky, es: ["Cóndor andino", "Sus alas abiertas miden más de 3 metros. Planea casi sin aletear, aprovechando el aire caliente que sube por las laderas."],
+    en: ["Andean condor", "Its open wings span more than 3 metres. It glides almost without flapping, riding the warm air that rises up the slopes."] },
+  { id: "huascaran", ico: "mountain", col: COLORS.snow, es: ["Nevado Huascarán", "Con unos 6\u00a0768\u00a0m es la montaña más alta del Perú. Es parte del Parque Nacional Huascarán, Patrimonio de la Humanidad."],
+    en: ["Huascarán", "At about 6\u00a0768\u00a0m it is the highest mountain in Peru. It is part of Huascarán National Park, a World Heritage Site."] },
+  { id: "puya", ico: "leaf", col: COLORS.ok, es: ["Puya Raimondi", "La reina de los Andes puede tardar décadas en florecer. Lanza una espiga de unos 10 metros con miles de flores y luego muere."],
+    en: ["Puya raimondii", "The queen of the Andes can take decades to bloom. It sends up a spike of about 10 metres with thousands of flowers and then dies."] },
+  { id: "quenua", ico: "leaf", col: COLORS.ground, es: ["Bosque de queñuas", "Las queñuas están entre los árboles que crecen a mayor altitud en el mundo: viven por encima de los 4\u00a0000\u00a0m, donde casi ningún otro árbol sobrevive. Sus bosques guardan agua y protegen el suelo."],
+    en: ["Queñua forest", "Queñuas are among the highest-growing trees in the world: they live above 4\u00a0000\u00a0m, where almost no other tree survives. Their forests store water and protect the soil."] },
+  { id: "ichu", ico: "home", col: COLORS.star, es: ["Choza con techo de ichu", "El ichu es la paja de la puna. Alimenta al ganado y con él se techan las casas desde hace siglos."],
+    en: ["Hut with an ichu roof", "Ichu is the grass of the high puna. It feeds livestock and has been used to thatch houses for centuries."] },
+  { id: "rio", ico: "runoff", col: COLORS.rain, es: ["Río Santa", "El Santa baja hasta el Pacífico. Su agua mueve la central del Cañón del Pato y riega proyectos en la costa como Chavimochic."],
+    en: ["Santa River", "The Santa flows down to the Pacific. Its water drives the Cañón del Pato power plant and irrigates coastal projects such as Chavimochic."] },
+  { id: "casa", ico: "home", col: COLORS.temp, es: ["El cuadro del nevado", "La familia pintó el mismo nevado en 1990 y en 2024. Según el inventario de glaciares del INAIGEM, la Cordillera Blanca perdió más de un tercio de su hielo desde los años sesenta."],
+    en: ["The painting of the peak", "The family painted the same snow peak in 1990 and in 2024. According to INAIGEM's glacier inventory, the Cordillera Blanca has lost more than a third of its ice since the 1960s."] },
+  { id: "caseta", ico: "chart", col: COLORS.sky, es: ["La temperatura del valle", () => { const v = VARS.find((x) => x.id === "temp"); return v ? `La línea sube: el valle pasó de ${v.before.toFixed(1)} °C a ${v.now.toFixed(1)} °C en promedio entre ${v.start} y ${v.end}.` : "La línea muestra cómo cambió la temperatura del valle."; }],
+    en: ["The valley's temperature", () => { const v = VARS.find((x) => x.id === "temp"); return v ? `The line rises: the valley went from ${v.before.toFixed(1)} °C to ${v.now.toFixed(1)} °C on average between ${v.start} and ${v.end}.` : "The line shows how the valley's temperature changed."; }] },
 ];
+const DISC = DISC_T.map((d) => ({ id: d.id, ico: d.ico, col: d.col,
+  get name() { return (d[getLang()] || d.es)[0]; },
+  get fact() { const f = (d[getLang()] || d.es)[1]; return typeof f === "function" ? f() : f; } }));
 const found = new Set();
 
 const PICKUPS = [];
@@ -817,7 +1033,7 @@ function marker(id, x, y, z) {
 const LOOKS = [];
 // Puya Raimondi
 { const { x, z } = SPOTS.puya, y = terrainH(x, z); const p = buildPuya(); p.scale.setScalar(1.75); p.position.set(x, y - 0.3, z); scene.add(p); addCircle(x, z, 2.6); marker("puya", x - 4, y + 2.4, z + 3);
-  LOOKS.push({ id: "puya", pos: { x: x - 4, z: z + 3 }, r: 4.5, label: "Observar la Puya Raimondi", focus: new THREE.Vector3(x, y + 7.5, z), dist: 18, up: 1.2 }); }
+  LOOKS.push({ id: "puya", pos: { x: x - 4, z: z + 3 }, r: 4.5, label: { es: "Observar la Puya Raimondi", en: "Look at the Puya raimondii" }, focus: new THREE.Vector3(x, y + 7.5, z), dist: 18, up: 1.2 }); }
 // Bosque de queñuas (con la sonda colgada de una rama)
 {
   const { x, z } = SPOTS.quenua;
@@ -833,7 +1049,7 @@ const LOOKS = [];
   marker("quenua", x + 8, terrainH(x + 8, z + 8) + 2.4, z + 8);
   // vista desde el suelo, mirando hacia arriba: así se siente lo altos que son
   const lg = terrainH(x + 13, z + 13);
-  LOOKS.push({ id: "quenua", pos: { x: x + 8, z: z + 8 }, r: 5, label: "Observar las queñuas",
+  LOOKS.push({ id: "quenua", pos: { x: x + 8, z: z + 8 }, r: 5, label: { es: "Observar las queñuas", en: "Look at the queñuas" },
     from: new THREE.Vector3(x + 13, lg + 0.9, z + 13), focus: new THREE.Vector3(x + 3, lg + 7, z + 3) });
 }
 // Choza de piedra con techo de ichu
@@ -864,7 +1080,7 @@ const LOOKS = [];
   g.position.set(x, 0, z);   // la puerta (+x) mira hacia el río
   g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   scene.add(g); addCircle(x, z, R + 0.25); marker("ichu", x, top + 3.4, z);
-  LOOKS.push({ id: "ichu", pos: SPOTS.choza, r: 5, label: "Mirar el techo de ichu", focus: new THREE.Vector3(x, top + 0.9, z), dist: 7.5, up: 0.8 });
+  LOOKS.push({ id: "ichu", pos: SPOTS.choza, r: 5, label: { es: "Mirar el techo de ichu", en: "Look at the ichu roof" }, focus: new THREE.Vector3(x, top + 0.9, z), dist: 7.5, up: 0.8 });
 }
 // Hito del río Santa
 {
@@ -874,7 +1090,7 @@ const LOOKS = [];
   const plate = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.35, 0.03), new THREE.MeshStandardMaterial({ color: "#2f5f8a", roughness: 0.5 }));
   plate.position.set(x + Math.sin(-0.9) * 0.27, y + 0.95, z + Math.cos(-0.9) * 0.27); plate.rotation.y = -0.9;
   [stone, plate].forEach((m) => { m.castShadow = true; scene.add(m); }); addCircle(x, z, 0.6); marker("rio", x, y + 2.6, z);
-  LOOKS.push({ id: "rio", pos: SPOTS.hito, r: 3.4, label: "Leer el hito del río", focus: new THREE.Vector3(x, y + 0.9, z), from: new THREE.Vector3(x + Math.sin(-0.9) * 2.4, y + 1.3, z + Math.cos(-0.9) * 2.4) });
+  LOOKS.push({ id: "rio", pos: SPOTS.hito, r: 3.4, label: { es: "Leer el hito del río", en: "Read the river marker" }, focus: new THREE.Vector3(x, y + 0.9, z), from: new THREE.Vector3(x + Math.sin(-0.9) * 2.4, y + 1.3, z + Math.cos(-0.9) * 2.4) });
 }
 // Dentro de las casas: el cuadro y la pantalla
 OPEN_HOUSES.forEach((h) => LOOKS.push({ id: h.disc, pos: h.look.pos, r: 2.3, label: h.look.label, focus: h.look.focus, from: h.look.from }));
@@ -1012,6 +1228,8 @@ canvas.addEventListener("pointerup", endDrag); canvas.addEventListener("pointerc
 canvas.addEventListener("wheel", (e) => { if (mode !== "explore") return; e.preventDefault(); cycleTool(Math.sign(e.deltaY)); }, { passive: false });
 
 window.addEventListener("keydown", (e) => {
+  if (e.target instanceof Element && e.target.closest("input, textarea, select")) return;   // las flechas mueven el slider, no al jugador
+  if (!$("tut").classList.contains("hidden")) return;
   const k = e.key.toLowerCase();
   if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", "shift"].includes(k)) keys.add(k);
   if (mode === "inspect") { if (["e", " ", "enter", "escape"].includes(k)) { e.preventDefault(); endInspect(); } return; }
@@ -1161,7 +1379,7 @@ function updateHand(dt) {
 function renderHotbar(pulse) {
   $("hotbar").innerHTML = SLOTS.map((k, i) => {
     const has = inventory.has(k), t = TOOLS[k];
-    return `<button class="hslot${has ? "" : " empty"}${equipped === k ? " on" : ""}${pulse === k ? " pulse" : ""}" data-k="${k}" aria-label="${has ? t.name : "Espacio vacío"}" title="${has ? t.name : "Aún no la tienes"}">
+    return `<button class="hslot${has ? "" : " empty"}${equipped === k ? " on" : ""}${pulse === k ? " pulse" : ""}" data-k="${k}" aria-label="${has ? t.name : g("hot_empty")}" title="${has ? t.name : g("hot_empty")}">
       ${has ? icon(t.icon, COLORS[t.icon], 40) : ""}<i>${i + 1}</i></button>`;
   }).join("");
   $("hotLabel").textContent = equipped ? TOOLS[equipped].name : "";
@@ -1183,32 +1401,44 @@ $("hotbar").addEventListener("click", (e) => { const b = e.target.closest(".hslo
 // Interfaz: HUD, brújula con objetivo, etiquetas, diálogo, tarjetas y mochila
 // =====================================================================
 let score = 0;
-const MAX = 100 * VARS.length + 100 + 25 * DISC.length;
+const MYTH_PTS = 20;
+const byId = (id) => VARS.find((v) => v.id === id);
+const MYTHS = [
+  byId("temp") && byId("temp").direction === "up" && { id: "temp", truth: "true" },
+  byId("snow") && { id: "glacier", truth: "false" },
+  byId("runoff") && byId("runoff").direction === "flat" && { id: "runoff", truth: "unk" },
+  NINO && { id: "nino", truth: "false" },
+  byId("rain") && byId("rain").direction === "down" && { id: "rain", truth: "true" },
+].filter(Boolean);
+if (MYTHS.length < 3) MYTHS.length = 0;       // sin suficientes datos para la ronda, se omite
+const MAX = 100 * stations.length + 100 + 25 * DISC.length + MYTH_PTS * MYTHS.length;
 
 $("titleLogo").innerHTML = icon("mountain", COLORS.sky, 88);
 $("startGly").innerHTML = glyph("go", 22);
 $("scoreIco").innerHTML = icon("star", COLORS.star, 34);
-$("sciBtn").innerHTML = glyph("science", 24);
+$("sciBtn").innerHTML = glyph("info", 24);
+$("labBtn").innerHTML = glyph("flask", 24);
+$("helpBtn").innerHTML = glyph("help", 24);
 $("dataBtn").innerHTML = glyph("chart", 24);
 $("sndBtn").innerHTML = glyph("sound", 24);
 $("bagBtn").innerHTML = glyph("bag", 24) + '<span class="badge hidden" id="bagBadge"></span>';
 $("dlgAvatar").innerHTML = avatar(64);
 $("dlgMore").innerHTML = glyph("go", 18);
 $("bubbleMore").innerHTML = glyph("go", 14);
-$("tracker").innerHTML = stations.map((s) => `<span class="slot" data-i="${s.i}" title="${s.v.name}">${icon(s.v.id, COLORS[s.v.id], 34)}</span>`).join("");
+$("tracker").innerHTML = stations.map((s) => `<span class="slot" data-i="${s.i}" title="${vt(s.v, "name")}">${icon(s.v.id, COLORS[s.v.id], 34)}</span>`).join("");
 renderHotbar();
 
 // ---------- objetivo actual y brújula ----------
 function objective() {
   const st = stations.find((s) => !s.solved);
-  if (!st) return { key: "inti", label: "Vuelve con Inti", pos: inti.position, ico: "search", col: COLORS.sky, hint: "Inti te espera para cerrar el caso." };
+  if (!st) return { key: "inti", label: g("obj_inti"), pos: inti.position, ico: "search", col: COLORS.sky, hint: g("obj_inti_hint") };
   const tool = TOOL_FOR[st.v.id], t = TOOLS[tool];
   if (tool && !inventory.has(tool)) {
     const h = HIDE[tool];
-    return { key: "tool-" + tool, label: `Busca ${the(tool)}`, pos: h.zone(), ico: h.ico, col: COLORS.star, hint: h.hint, zone: true };
+    return { key: "tool-" + tool, label: g("obj_tool", { the: the(tool) }), pos: h.zone(), ico: h.ico, col: COLORS.star, hint: tr(h.hint), zone: true };
   }
-  return { key: "st-" + st.i, label: `Pista ${st.i + 1} · ${st.v.station}`, pos: st.pos, ico: st.v.id, col: COLORS[st.v.id],
-    hint: `Sigue el haz de luz. Al llegar, lleva ${t ? the(tool) : "el instrumento"} en la mano para medir.` };
+  return { key: "st-" + st.i, label: g("obj_station", { i: st.i + 1, station: vt(st.v, "station") }), pos: st.pos, ico: st.v.id, col: COLORS[st.v.id],
+    hint: t ? g("obj_hint_tool", { the: the(tool) }) : g("obj_hint") };
 }
 const PXD = 3;   // píxeles por grado en la brújula
 {
@@ -1234,7 +1464,7 @@ function updateNav() {
   if (navState.key !== o.key) { navState.key = o.key; mark.innerHTML = icon(o.ico, o.col, 26); const n = $("next"); n.classList.remove("flash"); void n.offsetWidth; n.classList.add("flash"); }
   $("next").classList.toggle("near", dist < 15);   // ya llegaste: queda solo la brújula
   if (navState.label !== o.label) { navState.label = o.label; $("nextText").textContent = o.label; }
-  const dTxt = dist < 6 ? "aquí" : `${Math.round(dist / 5) * 5} m`;
+  const dTxt = dist < 6 ? g("here") : `${Math.round(dist / 5) * 5} m`;
   if (navState.dist !== dTxt) { navState.dist = dTxt; $("objDist").textContent = dTxt; }
   // puntos dorados: cosas por descubrir cerca
   const dots = $("compassDots").children; let n = 0;
@@ -1260,7 +1490,7 @@ function layoutNav() {
 $("next").addEventListener("click", () => {
   const o = objective();
   aimAt(o.pos, o.key === "inti" ? inti.position.y + INTI.headTop - 0.4 : undefined); sfx.click();
-  showCard({ ico: icon(o.ico, o.col, 48), kicker: o.zone ? "Pista · la brújula marca la zona" : "Objetivo · sigue la brújula", title: o.label, text: o.hint, ms: 9000 });
+  showCard({ ico: icon(o.ico, o.col, 48), kicker: o.zone ? g("k_zone") : g("k_obj"), title: o.label, text: o.hint, ms: 9000 });
 });
 
 // ---------- etiquetas flotantes en el mundo ----------
@@ -1276,7 +1506,7 @@ function addTag(html, anchor, max, extra = {}) {
   const el = document.createElement("div"); el.className = "tag glass"; el.innerHTML = html; tagLayer.appendChild(el);
   const t = { el, anchor, s: null, max, ...extra }; tags.push(t); return t;
 }
-const intiTagEntry = addTag(`${avatar(38)}<div><div class="t">Inti</div><div class="s">guardián del río</div></div>`, new THREE.Vector3(), 170, { inti: true });
+const intiTagEntry = addTag(`${avatar(38)}<div><div class="t">Inti</div><div class="s" data-i18n="inti_role">${t("inti_role")}</div></div>`, new THREE.Vector3(), 170, { inti: true });
 OPEN_HOUSES.forEach((h) => { h.tag = addTag(icon("home", COLORS.star, 44), h.tagAnchor, 70); h.tag.el.classList.add("only"); });
 addTag(icon("mountain", COLORS.snow, 44), new THREE.Vector3(MIRADOR.x, MIRADOR.y + 3.6, MIRADOR.z), 90).el.classList.add("only");
 
@@ -1325,11 +1555,15 @@ function updateTags() {
 
 // ---------- diálogo: globo sobre la cabeza de Inti (o cuadro abajo si no se le ve) ----------
 let dlg = null;
-function say(lines, done) {
-  dlg = { lines, i: 0, shown: 0, done, tick: 0 };
+const INTI_SPK = { obj: INTI, get name() { return "Inti"; } };
+function say(lines, done, speaker = INTI_SPK) {
+  dlg = { lines, i: 0, shown: 0, done, tick: 0, spk: speaker };
   setDialogText("");
+  $("bubbleWho").textContent = speaker.name; $("dlgWho").textContent = speaker === INTI_SPK ? t("inti_who") : speaker.name;
+  $("dlgAvatar").innerHTML = speaker.portrait ? speaker.portrait(64) : avatar(64);
   mode = "dialog";
-  aimAt(inti.position, inti.position.y + INTI.headTop - 0.35);   // mirar a Inti a la cara
+  const o = speaker.obj.group.position;
+  aimAt(o, o.y + speaker.obj.headTop * speaker.obj.group.scale.y - 0.35);   // mirarle a la cara
   syncChrome();
 }
 function setDialogText(txt) { $("dlgLine").textContent = txt; $("bubbleText").textContent = txt; }
@@ -1358,7 +1592,7 @@ function updateDialog(dt) {
 function positionBubble() {
   const bubble = $("bubble"), box = $("dialog");
   if (!dlg) { bubble.classList.add("hidden"); box.classList.add("hidden"); return; }
-  const anchor = inti.position.clone(); anchor.y += INTI.headTop + 0.3;
+  const so = dlg.spk.obj, anchor = so.group.position.clone(); anchor.y += so.headTop * so.group.scale.y + 0.3;
   const dist = camera.position.distanceTo(anchor);
   vtmp.copy(anchor).project(camera);
   let ok = vtmp.z < 1 && dist < 32, x = 0, y = 0;
@@ -1411,23 +1645,24 @@ function useStation(s) {
   const need = stationNeed(s), tool = TOOL_FOR[s.v.id], t = TOOLS[tool];
   if (need === "missing") {
     sfx.miss();
-    return showCard({ ico: icon(t.icon, COLORS.ko, 48), kicker: "Te falta una herramienta", title: `Necesitas ${the(tool)}`, text: HIDE[tool].hint, ms: 8000 });
+    return showCard({ ico: icon(t.icon, COLORS.ko, 48), kicker: g("k_missing"), title: g("p_need", { the: the(tool) }), text: tr(HIDE[tool].hint), ms: 8000 });
   }
   if (need === "equip") {
     sfx.miss(); renderHotbar(tool);
-    return showCard({ ico: icon(t.icon, COLORS[t.icon], 48), kicker: "Llévala en la mano", title: `Equipa ${the(tool)}`, text: coarse ? "Tócalo en la barra de herramientas." : `Pulsa la tecla ${SLOTS.indexOf(tool) + 1} o haz clic en la barra de abajo.`, ms: 6000 });
+    return showCard({ ico: icon(t.icon, COLORS[t.icon], 48), kicker: g("k_equip"), title: g("p_equip", { the: the(tool) }), text: coarse ? g("equip_touch") : g("equip_key", { n: SLOTS.indexOf(tool) + 1 }), ms: 6000 });
   }
   openClue(s);
 }
 const INTERACT = [];
 stations.forEach((s) => INTERACT.push({ pos: () => s.pos, r: s.v.id === "runoff" ? 11 : 9, act: () => useStation(s), when: () => !stationLocked(s),
   key: () => (stationNeed(s) === "equip" && !coarse ? String(SLOTS.indexOf(TOOL_FOR[s.v.id]) + 1) : "E"),
-  label: () => { const n = stationNeed(s), k = TOOL_FOR[s.v.id]; return s.solved ? "Ver otra vez" : !k ? "Investigar" : n === "missing" ? `Necesitas ${the(k)}` : n === "equip" ? `Equipa ${the(k)}` : `Medir con ${the(k)}`; } }));
-INTERACT.push({ pos: () => inti.position, r: 4.2, label: () => "Hablar con Inti", act: () => talkToInti(), inti: true });
-PICKUPS.forEach((p) => INTERACT.push({ pos: () => p, r: 2.4, when: () => !p.taken, label: () => `Tomar ${the(p.kind)}`, act: () => takeTool(p) }));
-ANIMALS.forEach((a) => INTERACT.push({ pos: () => a.a.group.position, r: 3.2, label: () => `Acariciar a la ${a.kind}`, act: () => pet(a) }));
-LOOKS.forEach((l) => INTERACT.push({ pos: () => l.pos, r: l.r, label: () => l.label, act: () => inspect(l) }));
-INTERACT.push({ pos: () => MIRADOR.use, r: 2.4, label: () => "Usar los binoculares", act: () => binoculars() });
+  label: () => { const n = stationNeed(s), k = TOOL_FOR[s.v.id]; return s.solved ? t("prompt_again") : !k ? t("prompt_inv") : n === "missing" ? g("p_need", { the: the(k) }) : n === "equip" ? g("p_equip", { the: the(k) }) : g("p_measure", { the: the(k) }); } }));
+INTERACT.push({ pos: () => inti.position, r: 4.2, label: () => t("prompt_inti"), act: () => talkToInti(), inti: true });
+VILLAGERS.forEach((q) => INTERACT.push({ pos: () => q.v.group.position, r: 3.4, label: () => g("p_talk", { name: persona(q.id).name }), act: () => talkTo(q), who: q }));
+PICKUPS.forEach((p) => INTERACT.push({ pos: () => p, r: 2.4, when: () => !p.taken, label: () => g("p_take", { the: the(p.kind) }), act: () => takeTool(p) }));
+ANIMALS.forEach((a) => INTERACT.push({ pos: () => a.a.group.position, r: 3.2, label: () => g("p_pet", { a: g("animals")[a.kind] }), act: () => pet(a) }));
+LOOKS.forEach((l) => INTERACT.push({ pos: () => l.pos, r: l.r, label: () => tr(l.label), act: () => inspect(l) }));
+INTERACT.push({ pos: () => MIRADOR.use, r: 2.4, label: () => g("p_bino"), act: () => binoculars() });
 // Lo que aparece como punto dorado en la brújula cuando estás cerca
 const NEARBY = [
   ...LOOKS.map((l) => ({ pos: () => l.pos, when: () => !found.has(l.id) })),
@@ -1463,8 +1698,16 @@ function talkToInti() {
   const left = stations.filter((s) => !s.solved).length;
   if (!left) return finale();
   const o = objective();
-  say([left === stations.length ? "Mira la brújula de arriba: el ícono te marca hacia dónde ir y a cuántos metros." : `¡Vas bien! Te falta${left > 1 ? "n" : ""} ${left} pista${left > 1 ? "s" : ""}.`,
-    o.zone ? o.hint : "Y si ves un brillo dorado, acércate: hay cosas por descubrir."]);
+  say([left === stations.length ? g("talk_first") : g("talk_left", { n: left }), o.zone ? o.hint : g("talk_gold")]);
+}
+// Los vecinos cuentan su duda; cuando su pista está resuelta, Inti les responde con los datos.
+function talkTo(q) {
+  const p = persona(q.id); if (!p) return;
+  const spk = { obj: q.v, name: p.name, portrait: (n) => portrait(personaLook(q.id), n) };
+  q.talking = true;
+  const done = () => { q.talking = false; };
+  if (q.s.solved) say([p.a], done, spk);
+  else say([p.q], done, spk);
 }
 // Inti se acerca para la conversación final
 function bringInti() {
@@ -1492,7 +1735,7 @@ let bagNew = 0;
 function bagBadge(n = 1) { bagNew += n; const b = $("bagBadge"); b.textContent = bagNew; b.classList.toggle("hidden", !bagNew); }
 function giveTool(kind) {
   inventory.add(kind); bagBadge(); sfx.pickup(); renderHotbar(kind);
-  showCard({ ico: icon(TOOLS[kind].icon, COLORS[TOOLS[kind].icon], 48), kicker: "Nueva herramienta", title: TOOLS[kind].name,
+  showCard({ ico: icon(TOOLS[kind].icon, COLORS[TOOLS[kind].icon], 48), kicker: g("k_new_tool"), title: TOOLS[kind].name,
     text: TOOLS[kind].desc });
 }
 function takeTool(p) {
@@ -1510,7 +1753,7 @@ function markFound(id) {
 function discover(id) {
   if (!markFound(id)) return;
   const d = DISC.find((x) => x.id === id); sfx.discover();
-  showCard({ ico: icon(d.ico, d.col, 48), kicker: `Descubrimiento ${found.size} de ${DISC.length} · +25`, title: d.name, text: d.fact, ms: 10000 });
+  showCard({ ico: icon(d.ico, d.col, 48), kicker: g("k_disc", { n: found.size, m: DISC.length }), title: d.name, text: d.fact, ms: 10000 });
 }
 function pet(a) {
   const p = a.a.group.position;
@@ -1523,15 +1766,15 @@ function toggleBag(force) {
   const bag = $("bag"), open = force ?? bag.classList.contains("hidden");
   if (!open) { bag.classList.add("hidden"); if (mode !== "clue") { $("veil").classList.add("hidden"); document.body.classList.remove("modal"); } return; }
   bagNew = 0; bagBadge(0);
-  const tools = Object.entries(TOOLS).map(([k, t]) => `<div class="slotc ${inventory.has(k) ? "" : "off"}">${icon(t.icon, inventory.has(k) ? COLORS[t.icon] : COLORS.neutral, 46)}
-      <div><b>${t.name}</b><span>${inventory.has(k) ? t.desc : HIDE[k].hint}</span></div></div>`).join("");
+  const tools = SLOTS.map((k) => { const t = TOOLS[k]; return `<div class="slotc ${inventory.has(k) ? "" : "off"}">${icon(t.icon, inventory.has(k) ? COLORS[t.icon] : COLORS.neutral, 46)}
+      <div><b>${t.name}</b><span>${inventory.has(k) ? t.desc : tr(HIDE[k].hint)}</span></div></div>`; }).join("");
   const disc = DISC.map((d) => found.has(d.id)
     ? `<div class="slotc">${icon(d.ico, d.col, 40)}<div><b>${d.name}</b><span>${d.fact}</span></div></div>`
-    : `<div class="slotc off">${icon("search", COLORS.neutral, 40)}<div><b>???</b><span>Sigue explorando el valle.</span></div></div>`).join("");
-  bag.innerHTML = `<button class="close" id="bClose" aria-label="Cerrar">${glyph("close", 18)}</button>
-    <div class="head" style="display:flex;gap:14px;align-items:center">${icon("bag", COLORS.star, 52)}<h2 class="display">Mochila</h2></div>
-    <h3>Herramientas · ${inventory.size} de ${Object.keys(TOOLS).length}</h3><div class="grid2">${tools}</div>
-    <h3>Descubrimientos · ${found.size} de ${DISC.length}</h3><div class="grid2">${disc}</div>`;
+    : `<div class="slotc off">${icon("search", COLORS.neutral, 40)}<div><b>???</b><span>${g("keep_exploring")}</span></div></div>`).join("");
+  bag.innerHTML = `<button class="close" id="bClose" aria-label="${t("close")}">${glyph("close", 18)}</button>
+    <div class="head" style="display:flex;gap:14px;align-items:center">${icon("bag", COLORS.star, 52)}<h2 class="display">${g("bag")}</h2></div>
+    <h3>${g("bag_tools", { n: inventory.size, m: SLOTS.length })}</h3><div class="grid2">${tools}</div>
+    <h3>${g("bag_disc", { n: found.size, m: DISC.length })}</h3><div class="grid2">${disc}</div>`;
   bag.classList.remove("hidden"); $("veil").classList.remove("hidden"); document.body.classList.add("modal");
   $("bClose").onclick = () => toggleBag(false);
 }
@@ -1554,9 +1797,9 @@ function inspect(l) {
   flyTo(from.clone(), l.focus, 1.0, () => { if (insp) insp.ready = true; });
   isNew ? sfx.discover() : sfx.open();
   $("inspIco").innerHTML = icon(d.ico, d.col, 54);
-  $("inspKicker").textContent = isNew ? `Descubrimiento ${found.size} de ${DISC.length} · +25` : "Ya lo descubriste";
+  $("inspKicker").textContent = isNew ? g("k_disc", { n: found.size, m: DISC.length }) : g("k_seen");
   $("inspTitle").textContent = d.name; $("inspText").textContent = d.fact;
-  $("inspKey").textContent = coarse ? "Toca para continuar" : "E · continuar";
+  $("inspKey").textContent = coarse ? g("insp_touch") : g("insp_key");
   const el = $("inspect"); el.classList.remove("hidden"); el.classList.remove("in"); void el.offsetWidth; el.classList.add("in");
 }
 function endInspect() {
@@ -1579,7 +1822,7 @@ function binoculars() {
   look = { fov0: camera.fov, fov: 26, cur: 26, yaw: Math.atan2(-dx, -dz) + 0.22, pitch: Math.atan2(main.pos.y - MIRADOR.eye.y, Math.hypot(dx, dz)) - 0.05, held: 0, drag: null };
   layoutBinoc();
   $("binoc").classList.remove("hidden");
-  $("binocHint").textContent = coarse ? "Arrastra para mirar · usa + y − para acercar" : "Arrastra para mirar · rueda del ratón para acercar · E para salir";
+  $("binocHint").textContent = coarse ? g("bino_touch") : g("bino_key"); $("binocExit").textContent = g("bino_exit");
 }
 function layoutBinoc() {
   const W = innerWidth, H = innerHeight, single = W < H * 0.9;
@@ -1640,16 +1883,17 @@ function endLook() {
 // =====================================================================
 // Panel de pista: predecir -> medir -> revelar
 // =====================================================================
-const fmt = (x, d = 0) => x.toLocaleString("es-PE", { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmt = (x, d = 0) => x.toLocaleString(locale(), { minimumFractionDigits: d, maximumFractionDigits: d });
 const signed = (x, d = 0) => (x > 0 ? "+" : x < 0 ? "−" : "") + fmt(Math.abs(x), d);
 
 function headline(v) {
-  if (v.direction === "flat") return { big: "Sin cambio claro", sub: "Aún no hay pruebas de que haya cambiado", cls: "flat" };
-  if (v.id === "temp") return { big: `${signed(v.change, 1)}&nbsp;°C`, sub: `${v.direction === "up" ? "más calor" : "menos calor"} que en ${v.start}`, cls: v.direction };
-  return { big: `${signed(v.change_pct)}&nbsp;%`, sub: `${v.direction === "up" ? v.more : v.less} que en ${v.start}`, cls: v.direction };
+  if (v.direction === "flat") return { big: t("flat_big"), sub: t("flat_sub"), cls: "flat" };
+  const what = vt(v, v.direction === "up" ? "more" : "less");
+  if (v.id === "temp") return { big: `${signed(v.change, 1)}&nbsp;°C`, sub: t("than_in", { what, start: v.start }), cls: v.direction };
+  return { big: `${signed(v.change_pct)}&nbsp;%`, sub: t("than_in", { what, start: v.start }), cls: v.direction };
 }
-const short = (v) => (v.direction === "flat" ? "igual" : v.id === "temp" ? `${signed(v.change, 1)}&nbsp;°C` : `${signed(v.change_pct)}&nbsp;%`);
-const valueText = (v, x) => (v.id === "temp" ? `${fmt(x, 1)}&nbsp;°C` : `${fmt(x)}&nbsp;mm`);
+const short = (v) => (v.direction === "flat" ? t("opt_flat").toLowerCase() : v.id === "temp" ? `${signed(v.change, 1)}&nbsp;°C` : `${signed(v.change_pct)}&nbsp;%`);
+const valueText = (v, x) => (v.id === "temp" ? `${fmt(x, 1)}&nbsp;°C` : v.id === "snow" ? `${fmt(x)}&nbsp;%` : `${fmt(x)}&nbsp;mm`);
 
 function openClue(st) {
   if (mode !== "explore") return;
@@ -1663,25 +1907,41 @@ function openClue(st) {
 }
 function closePanel() {
   $("panel").classList.add("hidden"); $("veil").classList.add("hidden"); document.body.classList.remove("modal");
+  panelRe = null;
   mode = "explore"; syncChrome();
   if (stations.every((s) => s.solved) && !closePanel.done) {
     closePanel.done = true;
-    setTimeout(() => { bringInti(); say(["¡Lo lograste, detective! Ya tienes todas las pistas.", "Vamos a mirar el valle desde arriba para cerrar el caso."], finale); }, 300);
+    setTimeout(() => { bringInti(); MYTHS.length ? say([t("all_clues"), t("myth_intro")], openMyths) : say([t("all_clues"), t("fly_over")], finale); }, 300);
   }
 }
 
+function quechuaLine(id) {
+  const q = quechua(id); if (!q) return "";
+  return `<div class="quline"><b>${q.word}</b> <span>${q.gloss}</span>${q.pending ? `<em title="${t("qu_pending")}">*</em>` : ""}</div>`;
+}
+function personaCard(id) {
+  const p = persona(id), L = personaLook(id); if (!p || !L) return "";
+  return `<div class="persona">${portrait(L, 48)}<div><div class="pwho"><b>${p.name}</b> <span>${p.role}</span></div><div class="pq">${p.q}</div></div></div>`;
+}
+function personaAnswer(id) {
+  const p = persona(id), L = personaLook(id); if (!p || !L) return "";
+  return `<div class="pans">${portrait(L, 36)}<div>${p.a}</div></div>`;
+}
 function header(st, closable = true) {
-  return `${closable ? `<button class="close" aria-label="Cerrar" id="pClose">${glyph("close", 18)}</button>` : ""}
+  return `${closable ? `<button class="close" aria-label="${t("close")}" id="pClose">${glyph("close", 18)}</button>` : ""}
     <div class="head">${icon(st.v.id, COLORS[st.v.id], 68)}
-      <div><div class="kicker">Pista ${st.i + 1} de ${stations.length} · ${st.v.station}</div>
-      <h2 class="display">${st.v.name}</h2></div></div>`;
+      <div><div class="kicker">${t("clue_kicker", { i: st.i + 1, n: stations.length, station: vt(st.v, "station") })}</div>
+      <h2 class="display">${vt(st.v, "name")}</h2>${quechuaLine(st.v.id)}</div></div>`;
 }
 
+let panelRe = null;   // vuelve a dibujar el panel abierto (al cambiar de idioma)
 function renderAsk(st) {
-  const p = $("panel"); p.dataset.phase = "ask";
-  const opts = [["up", "Subió", COLORS.temp], ["down", "Bajó", COLORS.rain], ["flat", "Igual", COLORS.neutral]];
+  if (st.v.kind === "elnino") return renderNinoAsk(st);
+  const p = $("panel"); p.dataset.phase = "ask"; panelRe = () => renderAsk(st);
+  const opts = [["up", t("opt_up"), COLORS.temp], ["down", t("opt_down"), COLORS.rain], ["flat", t("opt_flat"), COLORS.neutral]];
   p.innerHTML = `${header(st)}
-    <div class="q">Desde ${st.v.start}, ¿qué crees que pasó con <b>${st.v.noun}</b>?</div>
+    ${personaCard(st.v.id)}
+    <div class="q">${t("ask_q", { start: st.v.start, noun: vt(st.v, "noun") })}</div>
     <div class="choices">${opts.map(([k, l, c]) => `<button class="choice" data-k="${k}">${icon(k, c, 58)}<span>${l}</span></button>`).join("")}</div>`;
   $("pClose").onclick = closePanel;
   p.querySelectorAll(".choice").forEach((b) => b.addEventListener("click", () => {
@@ -1690,33 +1950,33 @@ function renderAsk(st) {
   }));
 }
 function renderMeasure(st) {
-  const p = $("panel"); p.dataset.phase = "measure";
-  const tool = TOOLS[TOOL_FOR[st.v.id]];
+  const p = $("panel"); p.dataset.phase = "measure"; panelRe = null;
+  const k = TOOL_FOR[st.v.id];
   p.innerHTML = `${header(st, false)}
     <div class="measure"><div class="spin" aria-hidden="true"></div>
-      <div style="flex:1;min-width:0"><div class="q" style="margin:0 0 12px">Midiendo con ${tool ? the(TOOL_FOR[st.v.id]) : "el satélite"}…</div>
+      <div style="flex:1;min-width:0"><div class="q" style="margin:0 0 12px">${k ? g("measuring", { the: the(k) }) : g("measuring_sat")}</div>
       <div class="mbar"><div></div></div>
-      <div class="sub" style="font-size:.95rem;margin-top:10px">Comparando con ${st.v.end - st.v.start + 1} años de datos de la NASA</div></div></div>`;
+      <div class="sub" style="font-size:.95rem;margin-top:10px">${g("comparing", { n: st.v.end - st.v.start + 1 })}</div></div></div>`;
   sfx.measure();
   setTimeout(() => { if ($("panel").dataset.phase === "measure") renderReveal(st, true); }, 1500);
 }
 
-
 function renderReveal(st, fresh) {
-  const v = st.v, p = $("panel"); p.dataset.phase = "reveal";
+  if (st.v.kind === "elnino") return renderNinoReveal(st, fresh);
+  const v = st.v, p = $("panel"); p.dataset.phase = "reveal"; panelRe = () => renderReveal(st, false);
   const h = headline(v), ok = st.guess === v.direction;
   const allRight = fresh && stations.every((s) => s.solved) && stations.every((s) => s.guess === s.v.direction);
   const dots = [1, 2, 3, 4, 5].map((k) => `<i class="${k <= v.certainty ? "on" : ""}" style="animation-delay:${0.5 + k * 0.08}s"></i>`).join("");
-  const certLabel = ["", "muy baja", "baja", "alta", "muy alta", "casi total"][v.certainty];
-  const extra = v.direction === "flat" && v.years_needed != null
-    ? `<div class="sub" style="font-size:.98rem">Para saberlo harían falta unos <b>${v.years_needed} años</b> más de datos.</div>` : "";
+  const certLabel = t("cert_labels")[v.certainty];
+  const extra = v.direction === "flat" && v.years_needed != null ? `<div class="sub" style="font-size:.98rem">${t("years_more", { n: v.years_needed })}</div>` : "";
+  const note = vt(v, "note") ? `<div class="sub" style="font-size:.9rem;opacity:.85">${vt(v, "note")}</div>` : "";
   p.innerHTML = `${header(st)}
     <div class="result">
       <div class="viz">${v.id === "temp" ? thermoSVG(v) : tankSVG(v)}</div>
       <div>
         <div class="big ${h.cls}">${h.big}</div>
         <div class="sub">${h.sub}</div>
-        ${extra}
+        ${extra}${note}
         ${v.direction === "flat" ? "" : `<div class="ba">
           <div><div class="y">${v.start}</div><div class="v">${valueText(v, v.before)}</div></div>
           ${glyph("go", 22, "rgba(255,255,255,.6)")}
@@ -1726,15 +1986,19 @@ function renderReveal(st, fresh) {
       ${sparkSVG(v, st.color)}
     </div>
     <div class="meta">
-      <div class="cert">Certeza <span class="dots">${dots}</span> <b style="color:#fff">${certLabel}</b></div>
-      <div class="stamp ${v.direction === "flat" ? "no" : "ok"}">${v.direction === "flat" ? "SIN PRUEBAS" : "CONFIRMADO"}</div>
+      <div class="cert">${t("certainty")} <span class="dots">${dots}</span> <b style="color:#fff">${certLabel}</b></div>
+      <div class="stamp ${v.direction === "flat" || v.evidence ? "no" : "ok"}">${v.direction === "flat" ? t("stamp_none") : v.evidence ? (t("evidence")[v.evidence] || v.evidence.toUpperCase()) : t("stamp_ok")}</div>
     </div>
     ${st.guess ? `<div class="verdict ${ok ? "ok" : "ko"}">${icon(ok ? "check" : "search", ok ? COLORS.ok : COLORS.ko, 40)}
-       <div><b>${ok ? "¡Acertaste! +100" : "Los datos dicen otra cosa"}</b>${allRight ? ` <span style="color:var(--gold);font-weight:700">· ¡Todas correctas! +100</span>` : ""}</div></div>` : ""}
-    <div class="panel-actions"><a class="btn ghost sm" href="datos.html#v=${v.id}" target="_blank" rel="noopener">${glyph("chart", 20)} Explorar estos datos</a><button class="btn" id="pGo">${stations.every((s) => s.solved) ? "Cerrar el caso" : "Seguir explorando"} ${glyph("go", 20)}</button></div>`;
+       <div><b>${ok ? t("v_ok") : t("v_ko")}</b>${allRight ? ` <span style="color:var(--gold);font-weight:700">${t("v_all")}</span>` : ""}</div></div>` : ""}
+    ${personaAnswer(v.id)}
+    <div class="srcline">${t("test_line", { p: v.p < 0.001 ? "< 0.001" : `= ${fmt(v.p, 3)}`, s: `${signed(v.per_decade, Math.abs(v.per_decade) < 10 ? 2 : 0)} ${unitT(v.unit)}` })}</div>
+    <div class="panel-actions"><a class="btn ghost sm" href="datos.html#v=${v.id}" target="_blank" rel="noopener">${glyph("chart", 20)} ${t("explore_data")}</a>${v.url ? `<a class="btn ghost sm" href="${v.url}" target="_blank" rel="noopener">${glyph("science", 20)} ${t("src_btn")}</a>` : ""}<button class="btn" id="pGo">${stations.every((s) => s.solved) ? t("close_case") : t("keep")} ${glyph("go", 20)}</button></div>`;
   $("pClose").onclick = closePanel; $("pGo").onclick = closePanel;
-  if (!fresh) return;
-  // efectos: puntos, marcador, estación iluminada
+  if (fresh) revealEffects(st, ok, allRight);
+}
+// efectos al resolver una pista: puntos, marcador, estación iluminada
+function revealEffects(st, ok, allRight) {
   sfx.reveal();
   setTimeout(() => (ok ? sfx.win() : sfx.miss()), 900);
   if (ok) setTimeout(() => addScore(100), 950);
@@ -1742,6 +2006,115 @@ function renderReveal(st, fresh) {
   tags[st.i].el.classList.add("done");
   st.ring.material.color.set("#4ade80"); st.beam.material.uniforms.uColor.value.set("#4ade80");
   if (allRight) setTimeout(() => addScore(100), 1600);
+}
+
+// ---------- Pista falsa: El Niño ----------
+const ninoParams = () => ({ peak: NINO.peak, mm: fmt(NINO.mm), pct: fmt(NINO.pct), w: NINO.w, first: NINO.first, last: NINO.last, s1: signed(NINO.f1.m, 0), s2: signed(NINO.f2.m, 0) });
+function barsSVG({ pts, lines = [], animate = false }) {
+  const N = NINO, w = 440, h = 150, pl = 8, pr = 8, top = 18, bot = 24;
+  const ymax = Math.max(...N.a.map((q) => q[1])) * 1.08, n = N.last - N.first + 1, bw = (w - pl - pr) / n;
+  const X = (yr) => pl + (yr - N.first) * bw, Y = (v) => h - bot - (v / ymax) * (h - bot - top);
+  const lbl = (yr, hot) => `<text x="${X(yr) + bw / 2}" y="${h - 7}" text-anchor="middle" font-size="12" font-family="Inter" fill="${hot ? "#fb923c" : "rgba(255,255,255,.55)"}" ${hot ? 'font-weight="700"' : ""}>${yr}</text>`;
+  const bars = pts.map((q) => {
+    const late = animate && q[0] > N.w, hot = q[0] === N.peak;
+    return `<rect x="${(X(q[0]) + bw * 0.12).toFixed(1)}" y="${Y(q[1]).toFixed(1)}" width="${(bw * 0.76).toFixed(1)}" height="${(h - bot - Y(q[1])).toFixed(1)}" rx="3" fill="${hot ? "#fb923c" : "rgba(125,211,252,.5)"}"${late ? ' opacity="0"' : ""}>${late ? `<animate attributeName="opacity" from="0" to="1" dur=".4s" begin="${(0.3 + (q[0] - N.w) * 0.1).toFixed(2)}s" fill="freeze"/>` : ""}</rect>`;
+  }).join("");
+  const ls = lines.map((l, k) => `<line x1="${(X(l.xa) + bw / 2).toFixed(1)}" y1="${Y(l.m * l.xa + l.b).toFixed(1)}" x2="${(X(l.xb) + bw / 2).toFixed(1)}" y2="${Y(l.m * l.xb + l.b).toFixed(1)}" stroke="${l.color}" stroke-width="3" stroke-dasharray="7 6" stroke-linecap="round"${animate ? ' opacity="0"' : ""}>${animate ? `<animate attributeName="opacity" from="0" to="1" dur=".5s" begin="${(0.2 + k * 1.4).toFixed(1)}s" fill="freeze"/>` : ""}</line>`).join("");
+  return `<svg class="bars" viewBox="0 0 ${w} ${h}" aria-hidden="true"><line x1="${pl}" x2="${w - pr}" y1="${h - bot}" y2="${h - bot}" stroke="rgba(255,255,255,.25)"/>${bars}${ls}${lbl(N.first)}${lbl(N.last)}${lbl(N.peak, true)}</svg>`;
+}
+function renderNinoAsk(st) {
+  const p = $("panel"); p.dataset.phase = "ask"; panelRe = () => renderNinoAsk(st);
+  const P = ninoParams(), opts = [["up", t("nino_opt_up"), COLORS.temp], ["down", t("nino_opt_down"), COLORS.rain]];
+  p.innerHTML = `${header(st)}
+    ${personaCard("elnino")}
+    <div class="q" style="margin:20px 0 2px">${t("nino_q", P)}</div>
+    <div class="legrow"><span>${t("nino_chart_ask", P)}</span></div>
+    ${barsSVG({ pts: NINO.win })}
+    <div class="choices two">${opts.map(([k, l, c]) => `<button class="choice txt" data-k="${k}">${icon(k, c, 52)}<span>${l}</span></button>`).join("")}</div>`;
+  $("pClose").onclick = closePanel;
+  p.querySelectorAll(".choice").forEach((b) => b.addEventListener("click", () => { st.guess = b.dataset.k; st.solved = true; renderNinoReveal(st, true); }));
+}
+function renderNinoReveal(st, fresh) {
+  const p = $("panel"); p.dataset.phase = "reveal"; panelRe = () => renderNinoReveal(st, false);
+  const ok = st.guess === "down", P = ninoParams();
+  const allRight = fresh && stations.every((s) => s.solved) && stations.every((s) => s.guess === s.v.direction);
+  const lines = [{ ...NINO.f1, xa: NINO.first, xb: NINO.w, color: "#fbbf24" }, { ...NINO.f2, xa: NINO.first, xb: NINO.last, color: "#ffffff" }];
+  p.innerHTML = `${header(st)}
+    <div class="big flat" style="margin-top:14px">${t("nino_big")}</div>
+    <div class="sub">${t("nino_sub", P)}</div>
+    ${barsSVG({ pts: NINO.a, lines, animate: fresh })}
+    <div class="legrow"><span><i class="sq" style="background:#fb923c"></i>${t("nino_leg_peak")}</span>
+      <span><i style="border-color:#fbbf24"></i>${t("nino_leg_a", P)}</span><span><i style="border-color:#fff"></i>${t("nino_leg_b", P)}</span></div>
+    <div class="meta" style="justify-content:flex-end;margin-top:8px"><div class="stamp no">${t("nino_stamp")}</div></div>
+    <div class="verdict ${ok ? "ok" : "ko"}">${icon(ok ? "check" : "search", ok ? COLORS.ok : COLORS.ko, 40)}
+      <div><b>${ok ? t("v_ok") : t("nino_ko")}</b>${allRight ? ` <span style="color:var(--gold);font-weight:700">${t("v_all")}</span>` : ""}</div></div>
+    ${personaAnswer("elnino")}
+    <div class="panel-actions"><button class="btn" id="pGo">${stations.every((s) => s.solved) ? t("close_case") : t("keep")} ${glyph("go", 20)}</button></div>`;
+  $("pClose").onclick = closePanel; $("pGo").onclick = closePanel;
+  if (fresh) revealEffects(st, ok, allRight);
+}
+
+// ---------- ¿Dato o mito? ----------
+let mythState = null;
+const MYTH_LABEL = { true: "myth_true", false: "myth_false", unk: "myth_unk" };
+function mythParams(id) {
+  const v = byId(id === "glacier" ? "snow" : id === "nino" ? "rain" : id);
+  if (id === "temp") return { pd: fmt(Math.abs(v.per_decade), 2), chg: fmt(Math.abs(v.change), 1), start: v.start };
+  if (id === "rain") return { start: v.start, end: v.end, pct: fmt(Math.abs(v.change_pct)) };
+  if (id === "glacier") return { before: fmt(v.before, 1), now: fmt(v.now, 1) };
+  if (id === "nino") return { peak: NINO.peak, mm: fmt(NINO.mm), low: fmt(NINO.low), lowYear: NINO.lowYear };
+  if (id === "runoff") return { p: fmt(v.p * 100), yrs: v.years_needed };
+  return {};
+}
+function openMyths() {
+  mode = "clue"; syncChrome();
+  $("veil").classList.remove("hidden"); document.body.classList.add("modal");
+  $("panel").classList.remove("hidden");
+  mythState = { i: 0, right: 0, answer: null };
+  renderMyth(); sfx.open();
+}
+const mythHeader = (kicker) => `<button class="close" aria-label="${t("close")}" id="pClose">${glyph("close", 18)}</button>
+  <div class="head">${icon("search", COLORS.sky, 68)}<div><div class="kicker">${kicker}</div><h2 class="display">${t("myth_title")}</h2></div></div>`;
+function renderMyth() {
+  const p = $("panel"), S = mythState; p.dataset.phase = "myth"; panelRe = renderMyth;
+  if (S.i >= MYTHS.length) return renderMythEnd();
+  const m = MYTHS[S.i], P = mythParams(m.id), claim = t("claim_" + m.id, P);
+  const head = mythHeader(t("myth_kicker", { i: S.i + 1, n: MYTHS.length }));
+  if (S.answer == null) {
+    const opts = [["true", "check", COLORS.ok], ["false", "close", COLORS.ko], ["unk", "info", COLORS.neutral]];
+    p.innerHTML = `${head}<div class="mythq">${claim}</div>
+      <div class="choices">${opts.map(([k, ic, c]) => `<button class="choice" data-k="${k}">${icon(ic, c, 58)}<span>${t(MYTH_LABEL[k])}</span></button>`).join("")}</div>`;
+    p.querySelectorAll(".choice").forEach((b) => b.addEventListener("click", () => {
+      S.answer = b.dataset.k;
+      const good = S.answer === m.truth;
+      if (good) { S.right++; addScore(MYTH_PTS); }
+      sfx.reveal(); setTimeout(() => (good ? sfx.win() : sfx.miss()), 300);
+      renderMyth();
+    }));
+  } else {
+    const good = S.answer === m.truth, last = S.i === MYTHS.length - 1;
+    p.innerHTML = `${head}<div class="mythq">${claim}</div>
+      <div class="verdict ${good ? "ok" : "ko"}" style="animation-delay:0s">${icon(good ? "check" : "search", good ? COLORS.ok : COLORS.ko, 40)}
+        <div><b>${good ? t("myth_right", { pts: MYTH_PTS }) : t("myth_wrong", { ans: t(MYTH_LABEL[m.truth]) })}</b></div></div>
+      <div class="mythexp">${t("expl_" + m.id, P)}</div>
+      <div class="panel-actions"><button class="btn" id="mNext">${t(last ? "myth_result" : "myth_next")} ${glyph("go", 20)}</button></div>`;
+    $("mNext").onclick = () => { S.i++; S.answer = null; sfx.click(); renderMyth(); };
+  }
+  $("pClose").onclick = closeMyths;
+}
+function renderMythEnd() {
+  const p = $("panel"), S = mythState;
+  p.innerHTML = `${mythHeader(t("myth_title"))}
+    <div class="big flat" style="margin-top:24px">${t("myth_score", { k: S.right, n: MYTHS.length })}</div>
+    <div class="mythexp">${t("myth_sum")}</div>
+    <div class="panel-actions"><button class="btn" id="mDone">${t("close_case")} ${glyph("go", 20)}</button></div>`;
+  $("pClose").onclick = $("mDone").onclick = closeMyths;
+}
+function closeMyths() {
+  $("panel").classList.add("hidden"); $("veil").classList.add("hidden"); document.body.classList.remove("modal");
+  panelRe = null; mythState = null;
+  mode = "explore"; syncChrome();
+  say([t("fly_over")], finale);
 }
 
 // ---------- visualizaciones ----------
@@ -1809,6 +2182,7 @@ function sparkSVG(v, color) {
 // =====================================================================
 // Final: vista aérea, veredicto y máquina del tiempo
 // =====================================================================
+let finalePlay = null;
 function finale() {
   mode = "finale"; aim = null; syncChrome();
   $("hint").classList.add("hidden");
@@ -1816,46 +2190,126 @@ function finale() {
   const fz = 30, look = new THREE.Vector3(riverX(fz) + 45, 40, fz - 30);
   flyTo(new THREE.Vector3(riverX(fz) - 60, 92, fz + 70), look, 3.2, () => {});
   sfx.win();
+  renderFinale(true);
+}
+// ---------- época seca vs. lluvias (promedios mensuales) y río según el año ----------
+const GROUND = VARS.find((v) => v.id === "ground"), RAIN = VARS.find((v) => v.id === "rain");
+const SEASONS = { dry: [5, 6, 7, 8, 9], wet: [12, 1, 2, 3] };
+const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+function seasonStats(v) {
+  if (!v || !v.monthly) return null;
+  const rows = {};
+  v.monthly.forEach(([d, x]) => { const y = +d.slice(0, 4), m = +d.slice(5, 7); (rows[m] = rows[m] || {})[y] = x; });
+  const out = { all: avg(Object.values(rows).map((r) => avg(Object.values(r)))) };
+  for (const k in SEASONS) {
+    const ms = SEASONS[k];
+    const ys = Object.keys(rows[ms[0]] || {}).map(Number).filter((y) => ms.every((m) => rows[m] && rows[m][y] != null)).sort((a, b) => a - b);
+    const ser = ys.map((y) => avg(ms.map((m) => rows[m][y])));
+    const a = avg(ser.slice(0, 5));
+    out[k] = { mean: avg(ser), chg: a ? (100 * (avg(ser.slice(-5)) - a)) / a : 0 };
+  }
+  return out;
+}
+const GS = seasonStats(GROUND), RS = seasonStats(RAIN);
+let season = "wet", riverYr = null;
+const groundAt = (yr) => {
+  if (!GROUND) return null;
+  const a = GROUND.annual, y = clamp(yr, a[0][0], a[a.length - 1][0]);
+  return a.find((q) => q[0] === y)[1];
+};
+function applyWater() {
+  if (!GROUND || !GS) return;
+  const gMean = avg(GROUND.annual.map((q) => q[1])), yrF = (riverYr == null ? gMean : groundAt(riverYr)) / gMean;
+  const seaF = (season === "dry" ? GS.dry.mean : GS.wet.mean) / GS.all, ref = (GS.wet.mean / GS.all) * 1.15;
+  const wf = clamp(0.4 + 0.6 * Math.pow((yrF * seaF) / ref, 0.6), 0.4, 1.05);
+  setRiver(wf, (1 - Math.min(1, wf)) * 0.9);
+  const want = Math.max(BASE_DRY, season === "dry" ? 0.85 : 0);
+  if (dryness !== want) { dryness = want; paintTerrain(); }
+}
+const plain = (h) => String(h).replace(/&nbsp;/g, " ").replace(/<[^>]+>/g, "");
+function rankOf() { const pct = score / MAX, ranks = t("ranks"); return pct >= 0.8 ? ranks[2] : pct >= 0.5 ? ranks[1] : ranks[0]; }
+
+// ---------- tarjeta para compartir ----------
+function topFindings() {
+  const sig = VARS.filter((v) => v.direction !== "flat").sort((a, b) => b.certainty - a.certainty || Math.abs(b.change_pct || 0) - Math.abs(a.change_pct || 0));
+  return [...sig, ...VARS.filter((v) => v.direction === "flat")].slice(0, 3);
+}
+async function downloadCard(btn) {
+  const old = btn.innerHTML; btn.disabled = true;
+  try {
+    const blob = await makeCard({ rank: rankOf(), points: t("f_points", { s: score, m: MAX }), findings: topFindings().map((v) => ({ big: plain(short(v)), dir: v.direction, name: vt(v, "name"), sub: `${v.start}–${v.end}  ·  ${t("certainty")} ${v.certainty}/5` })),
+      txt: { kicker: t("card_kicker"), brand: t("brand"), rankLabel: t("card_rank_label"), findings: t("card_findings"), cta: t("card_cta"), foot: t("card_foot") } });
+    const file = new File([blob], "detective-clima-andino.png", { type: "image/png" });
+    if (navigator.canShare && navigator.canShare({ files: [file] }) && /Android|iPhone|iPad/i.test(navigator.userAgent)) {
+      try { await navigator.share({ files: [file], title: t("brand") }); return; } catch {}
+    }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "detective-clima-andino.png";
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  } finally { btn.disabled = false; btn.innerHTML = old; }
+}
+
+function renderFinale(animate) {
+  clearInterval(finalePlay);
   const temp = VARS.find((v) => v.id === "temp");
   const water = VARS.filter((v) => v.id !== "temp" && v.direction === "down");
-  const title = temp && temp.direction === "up" && water.length ? "Más calor, menos agua." : "El caso sigue abierto.";
-  const pct = score / MAX;
-  const rank = pct >= 0.8 ? "Sherlock del clima" : pct >= 0.5 ? "Detective experto" : "Detective en formación";
+  const title = temp && temp.direction === "up" && water.length ? t("f_title_yes") : t("f_title_no");
+  const keepYr = $("tm") ? +$("tm").value : null;
   const f = $("finale");
   f.innerHTML = `
-    <div class="stamp ok" style="position:static;display:inline-block;transform:rotate(-4deg)">CASO RESUELTO</div>
+    <div class="stamp ok" style="position:static;display:inline-block;transform:rotate(-4deg)">${t("f_stamp")}</div>
     <h2 class="display">${title}</h2>
-    <p>La época seca será la más difícil para Huaraz, el riego y la energía.</p>
+    <p>${t("f_p")}</p>
     <div class="chain">${VARS.map((v, k) => `<div class="n" style="animation-delay:${0.2 + k * 0.12}s">${icon(v.id, COLORS[v.id], 44)}
-      <div class="v ${v.direction}">${short(v)}</div><div class="l">${v.name}</div></div>`).join("")}</div>
-    <div class="scorebox">${icon("trophy", COLORS.star, 52)}<div><div class="rank">${rank}</div><div class="pts">${score} de ${MAX} puntos · ${found.size} de ${DISC.length} descubrimientos</div></div></div>
+      <div class="v ${v.direction}">${short(v)}</div><div class="l">${vt(v, "name")}</div></div>`).join("")}</div>
+    <div class="scorebox">${icon("trophy", COLORS.star, 52)}<div><div class="rank">${rankOf()}</div><div class="pts">${t("f_points", { s: score, m: MAX })}</div></div></div>
     ${temp ? `<div class="timebox">
-      <div class="row">${icon("time", COLORS.snow, 40)}<div><div class="kicker" style="font-size:.74rem;letter-spacing:.12em;color:var(--muted);text-transform:uppercase">Máquina del tiempo</div>
+      <div class="row">${icon("time", COLORS.snow, 40)}<div><div class="kicker" style="font-size:.74rem;letter-spacing:.12em;color:var(--muted);text-transform:uppercase">${t("f_time")}</div>
       <div class="yr" id="tmYear">${temp.start}</div></div></div>
-      <input type="range" id="tm" min="${temp.start}" max="${temp.end}" value="${temp.start}" step="1" aria-label="Año">
-      <div class="info" id="tmInfo"></div></div>` : ""}
+      <input type="range" id="tm" min="${temp.start}" max="${temp.end}" value="${temp.start}" step="1" aria-label="${t("f_year")}">
+      <div class="info" id="tmInfo"></div>
+      ${GROUND && GS ? `<div class="seasons" role="group" aria-label="${t("f_season")}"><button type="button" data-s="wet">${t("f_wet")}</button><button type="button" data-s="dry">${t("f_dry")}</button></div>
+      <div class="info" id="seaInfo"></div>` : ""}</div>` : ""}
     <div class="actions">
-      <a class="btn ghost" href="datos.html" target="_blank" rel="noopener">${glyph("chart", 20)} Ver datos</a>
-      <button class="btn ghost" id="fSci">${glyph("science", 20)} La ciencia</button>
-      <button class="btn" id="fAgain">${glyph("replay", 20)} Jugar de nuevo</button>
+      <a class="btn ghost" href="datos.html" target="_blank" rel="noopener">${glyph("chart", 20)} ${t("f_data")}</a>
+      <button class="btn ghost" id="fSci">${glyph("science", 20)} ${t("f_sci")}</button>
+      <button class="btn" id="fAgain">${glyph("replay", 20)} ${t("f_again")}</button>
+      <button class="btn wide" id="fCard">${glyph("download", 20)} ${t("card_btn")}</button>
+      <button class="btn ghost wide" id="fLab">${glyph("flask", 20)} ${t("f_lab")}</button>
     </div>`;
   f.classList.remove("hidden");
   $("fSci").onclick = openScience;
   $("fAgain").onclick = () => location.reload();
-  if (temp) {
-    const tm = $("tm");
-    const upd = () => {
-      const yr = +tm.value, frac = (yr - temp.start) / Math.max(1, temp.end - temp.start);
-      const dT = (temp.now - temp.before) * frac;
-      snowAlt = BASE_SNOW + dT * 154;     // ~154 m por °C (gradiente de 6.5 °C/km)
-      paintTerrain();
-      $("tmYear").textContent = yr;
-      $("tmInfo").innerHTML = `<b style="color:#fff">${signed(dT, 1)}&nbsp;°C</b> · la nieve empieza <b style="color:#fff">${fmt(dT * 154)}&nbsp;m</b> más arriba <span class="lostkey"></span> nieve perdida`;
+  $("fCard").onclick = (e) => downloadCard(e.currentTarget);
+  $("fLab").onclick = () => openLab(0);
+  if (!temp) return;
+  const tm = $("tm");
+  if (!animate && keepYr != null) tm.value = keepYr;
+  const upd = () => {
+    const yr = +tm.value, frac = (yr - temp.start) / Math.max(1, temp.end - temp.start);
+    const dT = (temp.now - temp.before) * frac;
+    snowAlt = SNOW0 + dT * 154;     // ~154 m por °C (gradiente de 6.5 °C/km)
+    paintTerrain();
+    $("tmYear").textContent = yr;
+    $("tmInfo").innerHTML = t("f_info", { dT: signed(dT, 1), m: fmt(dT * 154) });
+    if (GROUND && GS) { riverYr = yr; applyWater(); }
+  };
+  if (GROUND && GS) {
+    const seaUpd = () => {
+      document.querySelectorAll(".seasons button").forEach((b) => b.classList.toggle("on", b.dataset.s === season));
+      const o = GS[season], oo = GS[season === "dry" ? "wet" : "dry"];
+      $("seaInfo").innerHTML = t(season === "dry" ? "f_sea_dry" : "f_sea_wet", { m: fmt(o.mean, 1), m2: fmt(oo.mean, 1), c: fmt(Math.abs(o.chg)), c2: fmt(Math.abs(oo.chg)),
+        rc: RS ? fmt(Math.abs(RS[season].chg)) : "", rc2: RS ? fmt(Math.abs(RS[season === "dry" ? "wet" : "dry"].chg)) : "" });
+      applyWater();
     };
-    tm.addEventListener("input", upd); upd();
+    document.querySelectorAll(".seasons button").forEach((b) => b.addEventListener("click", () => { season = b.dataset.s; sfx.click(); seaUpd(); }));
+    seaUpd();
+  }
+  let tmRaf = 0;   // repintar el terreno como máximo una vez por fotograma
+  tm.addEventListener("input", () => { if (!tmRaf) tmRaf = requestAnimationFrame(() => { tmRaf = 0; upd(); }); }); upd();
+  if (animate) {
     let yr = temp.start;   // pequeña animación automática al entrar
-    const play = setInterval(() => { yr += 1; if (yr > temp.end) return clearInterval(play); tm.value = yr; upd(); }, 70);
-    tm.addEventListener("pointerdown", () => clearInterval(play), { once: true });
+    finalePlay = setInterval(() => { yr += 1; if (yr > temp.end) return clearInterval(finalePlay); tm.value = yr; upd(); }, 70);
+    ["pointerdown", "keydown", "focus"].forEach((ev) => tm.addEventListener(ev, () => clearInterval(finalePlay), { once: true }));
   }
 }
 
@@ -1880,26 +2334,15 @@ function updateCine(dt) {
 // =====================================================================
 function openScience() {
   const s = $("science");
-  s.innerHTML = `<button class="close" id="sClose" aria-label="Cerrar">${glyph("close", 18)}</button>
-    <div class="head" style="display:flex;gap:14px;align-items:center">${icon("science", COLORS.sky, 52)}<h2 class="display">Cómo lo sabemos</h2></div>
-    <h3>Los datos</h3>
-    <ul>${VARS.map((v) => `<li><b style="color:#fff">${v.name}</b>: ${v.source}, ${v.start}–${v.end}, promedio mensual sobre la cuenca alta del Santa.</li>`).join("")}</ul>
-    <p>Descargados de NASA GES DISC Giovanni (serie de tiempo promediada por área).</p>
-    <h3>El método</h3>
-    <ul>
-      <li>Quitamos el ciclo de las estaciones: cada mes se compara con su propio promedio.</li>
-      <li>Prueba de Mann-Kendall con corrección de Hamed-Rao: ¿hay una tendencia sostenida o es azar?</li>
-      <li>Pendiente de Sen: cuánto cambia, resistente a años extremos. Los valores de antes y de ahora salen de esa línea.</li>
-      <li>Certeza: 5 puntos si la probabilidad de azar es menor a 0.1&nbsp;%, 3 puntos si es menor a 5&nbsp;%.</li>
-    </ul>
-    <h3>Lo que hay que tener en cuenta</h3>
-    <ul>
-      <li>MERRA-2 y GLDAS son modelos alimentados con observaciones, no mediciones directas. GLDAS no simula glaciares.</li>
-      <li>Las celdas son grandes (25–60 km): mezclan nevados, valles y quebradas.</li>
-      <li>Fenómenos como El Niño pesan mucho en series cortas, como la de lluvia.</li>
-      <li>La línea de nieve del mapa es ilustrativa: unos 150 m más arriba por cada °C.</li>
-      <li>El relieve del juego, sus casas y la ubicación de los nevados con nombre también son ilustrativos.</li>
-    </ul>`;
+  s.innerHTML = `<button class="close" id="sClose" aria-label="${t("close")}">${glyph("close", 18)}</button>
+    <div class="head" style="display:flex;gap:14px;align-items:center">${icon("science", COLORS.sky, 52)}<h2 class="display">${t("s_title")}</h2></div>
+    <h3>${t("s_data")}</h3>
+    <ul>${VARS.map((v) => `<li>${t("s_each", { name: vt(v, "name"), source: vt(v, "source"), start: v.start, end: v.end })}</li>`).join("")}</ul>
+    <p>${t("s_dl")}</p>
+    <h3>${t("s_method")}</h3>
+    <ul>${t("s_m").map((x) => `<li>${x.replace("0.1 %", "0.1&nbsp;%").replace("5 %", "5&nbsp;%")}</li>`).join("")}</ul>
+    <h3>${t("s_care")}</h3>
+    <ul>${t("s_c").map((x) => `<li>${x}</li>`).join("")}${getLang() === "en" ? "<li>The game's relief, houses and the location of the named peaks are illustrative too.</li>" : "<li>El relieve del juego, sus casas y la ubicación de los nevados con nombre también son ilustrativos.</li>"}</ul>`;
   s.classList.remove("hidden");
   $("veil").classList.remove("hidden"); document.body.classList.add("modal");
   $("sClose").onclick = closeScience;
@@ -1909,27 +2352,95 @@ function closeScience() {
   if (mode !== "clue") { $("veil").classList.add("hidden"); document.body.classList.remove("modal"); }
 }
 $("sciBtn").onclick = openScience;
+initLab({
+  audio: () => audio.context(), out: () => audio.output(), unitT, vt,
+  modalOn: () => { $("veil").classList.remove("hidden"); document.body.classList.add("modal"); },
+  modalOff: () => { if (mode !== "clue") { $("veil").classList.add("hidden"); document.body.classList.remove("modal"); } },
+  win: () => sfx.win(),
+});
+$("labBtn").onclick = () => openLab(0);
 $("veil").addEventListener("click", () => { if (!$("science").classList.contains("hidden")) closeScience(); });
 
 // =====================================================================
 // Sonido (música andina y efectos sintetizados en audio.js)
 // =====================================================================
-$("sndBtn").onclick = () => {
-  audio.setEnabled(!audio.enabled);
-  $("sndBtn").innerHTML = glyph(audio.enabled ? "sound" : "mute", 24);
+const audPanel = $("audPanel");
+const SND_T = { es: { title: "Sonido", master: "Volumen general", music: "Música", amb: "Río y viento", sfx: "Efectos", birds: "Pájaros", mute: "Silenciar todo", unmute: "Activar sonido" },
+  en: { title: "Sound", master: "Master volume", music: "Music", amb: "River and wind", sfx: "Effects", birds: "Birds", mute: "Mute all", unmute: "Turn sound on" } };
+function renderAudPanel() {
+  const T = SND_T[getLang()] || SND_T.es, V = audio.vol;
+  const sl = (k) => `<label class="aslider"><span>${T[k]}</span><input type="range" min="0" max="100" value="${Math.round(V[k] * 100)}" data-k="${k}" aria-label="${T[k]}"><b>${Math.round(V[k] * 100)}</b></label>`;
+  audPanel.innerHTML = `<div class="atitle">${T.title}</div>${sl("master")}${sl("music")}${sl("amb")}${sl("sfx")}
+    <label class="acheck"><input type="checkbox" id="audBirds" ${V.birds ? "checked" : ""}><span>${T.birds}</span></label>
+    <button type="button" class="btn ghost sm" id="audMute">${glyph(audio.enabled ? "mute" : "sound", 18)} ${audio.enabled ? T.mute : T.unmute}</button>`;
+  audPanel.querySelectorAll("input[type=range]").forEach((r) => r.addEventListener("input", () => { audio.start(); audio.setVol(r.dataset.k, r.value / 100); r.nextElementSibling.textContent = r.value; }));
+  $("audBirds").onchange = (e) => audio.setVol("birds", e.target.checked);
+  $("audMute").onclick = () => { audio.start(); audio.setEnabled(!audio.enabled); $("sndBtn").innerHTML = glyph(audio.enabled ? "sound" : "mute", 24); renderAudPanel(); };
+}
+$("sndBtn").innerHTML = glyph(audio.enabled ? "sound" : "mute", 24);
+$("sndBtn").onclick = () => { renderAudPanel(); audPanel.classList.toggle("hidden"); };
+document.addEventListener("pointerdown", (e) => { if (!audPanel.classList.contains("hidden") && !audPanel.contains(e.target) && !$("sndBtn").contains(e.target)) audPanel.classList.add("hidden"); });
+
+// =====================================================================
+// Tutorial de 3 pasos (se muestra una vez; el botón de ayuda lo vuelve a abrir)
+// =====================================================================
+const TUT = {
+  es: { title: ["Cómo moverte", "Cómo investigar", "Qué significa la certeza"],
+    key: ["Camina con <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>, corre con <kbd>Shift</kbd> y mira arrastrando el ratón. La brújula de arriba marca tu objetivo y cuántos metros faltan. Pulsa <kbd>Q</kbd> para ver la pista.",
+      "Cada pista necesita una herramienta: llévala en la mano con las teclas <kbd>1</kbd> a <kbd>4</kbd> y pulsa <kbd>E</kbd> en la estación. Primero apuestas si la variable subió, bajó o no cambió; luego ves qué dicen los datos de la NASA.",
+      "Cada resultado trae una <b>certeza de 1 a 5</b> según una prueba estadística. 5 es casi total; 3 es alta; 1 quiere decir que los datos no permiten afirmarlo. Toca las palabras subrayadas para ver qué significan."],
+    touch: ["Muévete con el joystick y mira arrastrando el dedo. La brújula de arriba marca tu objetivo y cuántos metros faltan; tócala para ver la pista.",
+      "Cada pista necesita una herramienta: tócala en la barra para llevarla en la mano y toca el botón de la estación. Primero apuestas si la variable subió, bajó o no cambió; luego ves qué dicen los datos de la NASA.",
+      "Cada resultado trae una <b>certeza de 1 a 5</b> según una prueba estadística. 5 es casi total; 3 es alta; 1 quiere decir que los datos no permiten afirmarlo. Toca las palabras subrayadas para ver qué significan."] },
+  en: { title: ["How to move", "How to investigate", "What certainty means"],
+    key: ["Walk with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>, run with <kbd>Shift</kbd> and look by dragging the mouse. The compass at the top marks your goal and how far it is. Press <kbd>Q</kbd> to see the hint.",
+      "Each clue needs a tool: hold it with keys <kbd>1</kbd> to <kbd>4</kbd> and press <kbd>E</kbd> at the station. First you bet whether the variable rose, fell or stayed the same; then you see what NASA data say.",
+      "Each result has a <b>certainty from 1 to 5</b> based on a statistical test. 5 is almost total; 3 is high; 1 means the data cannot confirm it. Tap the underlined words to see what they mean."],
+    touch: ["Move with the joystick and look by dragging your finger. The compass at the top marks your goal and how far it is; tap it to see the hint.",
+      "Each clue needs a tool: tap it in the bar to hold it and tap the station button. First you bet whether the variable rose, fell or stayed the same; then you see what NASA data say.",
+      "Each result has a <b>certainty from 1 to 5</b> based on a statistical test. 5 is almost total; 3 is high; 1 means the data cannot confirm it. Tap the underlined words to see what they mean."] },
 };
+let tutPrev = null, tutStep = 0;
+function openTutorial(i = 0) {
+  tutStep = i;
+  if (tutPrev === null) { tutPrev = mode; mode = "tut"; syncChrome(); }
+  const T = TUT[getLang()] || TUT.es, n = 3, body = coarse ? T.touch : T.key;
+  const cert = i === 2 ? `<div class="tcert">${[1, 2, 3, 4, 5].map((k) => `<span><b>${k}</b>${t("cert_labels")[k]}</span>`).join("")}</div>` : "";
+  $("tut").innerHTML = `<div class="tcard glass">
+    <div class="tstep">${t("tut_step", { i: i + 1, n })}</div>
+    <div class="tdots">${[0, 1, 2].map((k) => `<i class="${k <= i ? "on" : ""}"></i>`).join("")}</div>
+    <h2 class="display" id="tutTitle">${T.title[i]}</h2>
+    <p>${body[i]}</p>${cert}
+    <div class="tact"><button type="button" class="btn ghost sm" id="tutSkip">${t("tut_skip")}</button>
+      <button type="button" class="btn" id="tutNext">${i < n - 1 ? t("tut_next") : t("tut_go")} ${glyph("go", 20)}</button></div></div>`;
+  $("tut").classList.remove("hidden");
+  $("tutNext").onclick = () => (i < n - 1 ? openTutorial(i + 1) : closeTutorial());
+  $("tutSkip").onclick = closeTutorial;
+}
+function closeTutorial() {
+  $("tut").classList.add("hidden");
+  try { localStorage.setItem("dca-tut2", "1"); } catch {}
+  if (tutPrev !== null) { mode = tutPrev === "tut" ? "explore" : tutPrev; tutPrev = null; syncChrome(); }
+  sfx.click();
+}
+function maybeTutorial() {
+  let seen = false; try { seen = localStorage.getItem("dca-tut2") === "1"; } catch {}
+  if (seen) showHint(); else openTutorial(0);
+}
+$("helpBtn").onclick = () => { if (mode === "explore") openTutorial(0); };
+document.addEventListener("keydown", (e) => { if (!$("tut").classList.contains("hidden") && (e.key === "Escape" || e.key === "Enter")) { e.preventDefault(); e.key === "Escape" ? closeTutorial() : $("tutNext").click(); } });
+autoGloss(["#panel", "#science", "#lab", "#finale", "#tut"]);
 
 // =====================================================================
 // Flujo principal
 // =====================================================================
-const introLines = [
-  "¡Hola, detective! Soy Inti, guardián del río Santa.",
-  "Detrás de mí está la Cordillera Blanca. Sus glaciares dan agua a todo este valle.",
-  "La gente dice que el río ya no es el mismo. ¿Será cierto o solo fueron años malos?",
-  `La NASA mide este valle desde el espacio y dejó ${stations.length} pistas a lo largo del río.`,
-  "Toma este termómetro. Para medir en una pista tienes que llevar la herramienta en la mano.",
-  "La brújula de arriba te marca el camino. Y explora: si ves un brillo dorado, acércate.",
-];
+// Insignia en la portada cuando se juega con los datos de otra zona
+if (window.ZONE) {
+  const zb = document.createElement("div"); zb.className = "zonebadge";
+  const draw = () => { zb.innerHTML = `<b>${t("zone_data")}</b>${window.ZONE.name ? `: ${window.ZONE.name.replace(/[<>&]/g, "")}` : ""} <button type="button" id="zoneBack">${t("zone_back")}</button>`;
+    zb.querySelector("#zoneBack").onclick = () => { try { localStorage.removeItem("dca-zone"); } catch {} location.reload(); }; };
+  draw(); onLang(draw); document.querySelector("#title p").after(zb);
+}
 
 $("startBtn").addEventListener("click", () => {
   audio.start(); sfx.click();
@@ -1939,7 +2450,7 @@ $("startBtn").addEventListener("click", () => {
   const face = inti.position.clone().add(new THREE.Vector3(0, INTI.headTop - 0.35, 0));
   player.pitch = Math.atan2(face.y - eye.y, Math.hypot(face.x - eye.x, face.z - eye.z));
   flyTo(eye, face, 3.0, () => {
-    say(introLines, () => { giveTool("termometro"); showHint(); syncChrome(); });
+    say(g(window.ZONE ? "intro_zone" : "intro", { n: stations.length }), () => { giveTool("termometro"); syncChrome(); maybeTutorial(); });
   });
 });
 
@@ -1962,6 +2473,24 @@ function resize() {
   layoutNav();
 }
 addEventListener("resize", resize); resize();
+
+function relabel() {
+  applyStatic();
+  $("tracker").querySelectorAll(".slot").forEach((el, k) => { el.title = vt(stations[k].v, "name"); });
+  navState.key = navState.label = navState.dist = null;
+  renderHotbar(); syncChrome();
+  near = undefined;
+  if (!$("panel").classList.contains("hidden") && panelRe) panelRe();
+  if (!$("science").classList.contains("hidden")) openScience();
+  if (!$("bag").classList.contains("hidden")) toggleBag(true);
+  if (!$("tut").classList.contains("hidden")) openTutorial(tutStep);
+  if (!audPanel.classList.contains("hidden")) renderAudPanel();
+  if (look) $("binocHint").textContent = coarse ? g("bino_touch") : g("bino_key");
+  if (mode === "finale") renderFinale(false);
+}
+document.querySelectorAll(".js-lang").forEach((b) => b.addEventListener("click", toggleLang));
+onLang(relabel);
+applyStatic();
 
 // ---------- vida del valle en cada cuadro ----------
 function updateAnimals(dt, t) {
@@ -2089,7 +2618,13 @@ function frame() {
   const waving = (mode === "explore" && near?.inti) || (!!dlg && dlg.i === 0 && dlg.shown < 18);
   inti.position.y = groundHeight(inti.position.x, inti.position.z);
   inti.rotation.y = Math.atan2(camera.position.x - inti.position.x, camera.position.z - inti.position.z);
-  INTI.update(dt, t, { talking, waving });
+  INTI.update(dt, t, { talking: talking && dlg.spk === INTI_SPK, waving });
+  for (const q of VILLAGERS) {   // los vecinos miran al detective cuando se acerca y saludan
+    const dp = Math.hypot(player.x - q.x, player.z - q.z), want = dp < 12 ? Math.atan2(player.x - q.x, player.z - q.z) : q.yaw;
+    q.v.group.rotation.y += angDiff(want, q.v.group.rotation.y) * Math.min(1, dt * 3);
+    const speaking = !!dlg && dlg.spk.obj === q.v;
+    q.v.update(dt, t, { talking: speaking && dlg.shown < dlg.lines[dlg.i].length, waving: !speaking && mode === "explore" && near?.who === q });
+  }
 
   renderer.render(scene, camera);
   // la herramienta en la mano se dibuja encima del mundo, en una pasada aparte
@@ -2108,7 +2643,7 @@ requestAnimationFrame(frame);
 
 // Ganchos para pruebas automáticas
 window.__game = {
-  get mode() { return mode; }, get equipped() { return equipped; }, get score() { return score; }, get aim() { return aim; },
+  get mode() { return mode; }, VILLAGERS, MYTHS, NINO, openMyths, setLang: (l) => { if (getLang() !== l) toggleLang(); }, get equipped() { return equipped; }, get score() { return score; }, get aim() { return aim; },
   stations, player, inti, INTI, camera, inventory, found, PICKUPS, OPEN_HOUSES, ANIMALS, SPOTS, MIRADOR, PEAKS, LOOKS, hand,
   tp: (x, z, yaw) => { player.x = x; player.z = z; if (yaw != null) player.yaw = yaw; player.y = 0; },
   skipDialog: () => { while (dlg) { dlg.shown = 1e9; advanceDialog(); } },

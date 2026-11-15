@@ -1,13 +1,3 @@
-"""
-Detective del Clima Andino — prototipo para "Be an Earth System Trend Detective".
-
-    pip install -r requirements.txt
-    streamlit run app.py
-
-Lee los CSV de Giovanni ("Time Series, Area-Averaged") que estén en data/,
-aplica el análisis de trend_analysis.py y lo presenta como un caso de detective.
-"""
-
 import io
 from pathlib import Path
 
@@ -16,13 +6,15 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from giovanni_trends import describe
-from trend_analysis import series_trend
+import sys
+sys.path.insert(0, str(Path(__file__).parent / "analisis"))
+from giovanni_trends import describe  # noqa: E402
+from trend_analysis import series_trend  # noqa: E402
 
 st.set_page_config(page_title="Detective del Clima Andino", page_icon="🕵️",
                    layout="wide", initial_sidebar_state="collapsed")
 
-DATA_DIR = Path(__file__).parent / "data"
+DATA_DIR = Path(__file__).parent / "data" / "giovanni"
 ALPHA = 0.05
 
 # Información de juego por variable (clave = fragmento del nombre de Giovanni).

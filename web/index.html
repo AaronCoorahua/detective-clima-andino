@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -301,6 +301,108 @@ body.modal #card{visibility:hidden;}
 .bctl .iconbtn{font-size:1.5rem;font-weight:700;}
 .bctl .btn{padding:11px 18px;font-size:.95rem;white-space:nowrap;}
 
+
+/* ---------- piezas que vienen del trabajo de Irán: personajes, quechua, El Niño, ¿Dato o mito?, laboratorio, tutorial ---------- */
+.edubtn{margin-top:12px;}
+#panel .quline{margin-top:4px;font-size:.95rem;color:var(--gold);}
+#panel .quline b{font-size:1.05rem;letter-spacing:.02em;}
+#panel .quline span{color:var(--muted);font-style:italic;margin-left:4px;}
+#panel .quline em{font-style:normal;color:var(--muted);margin-left:3px;cursor:help;}
+.persona{display:flex;gap:14px;align-items:center;margin:18px 0 0;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);}
+.persona svg,.pans svg{flex:none;}
+.pwho{font-size:.92rem;}.pwho span{color:var(--muted);margin-left:6px;font-size:.84rem;}
+@media (max-width:720px){ .pwho span{display:block;margin-left:0;} .persona{align-items:flex-start;} }
+.pq{margin-top:3px;font-size:1.02rem;line-height:1.4;}
+.pans{display:flex;gap:12px;align-items:center;margin-top:12px;padding:10px 14px;border-radius:14px;background:rgba(255,255,255,.06);font-size:.94rem;line-height:1.4;}
+.seasons{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px;padding:4px;border-radius:14px;background:rgba(255,255,255,.07);}
+.seasons button{padding:9px 6px;border-radius:11px;font-weight:600;font-size:.88rem;color:var(--muted);background:transparent;transition:background .2s,color .2s;}
+.seasons button.on{background:rgba(125,211,252,.22);color:#fff;box-shadow:inset 0 0 0 1px rgba(125,211,252,.55);}
+.actions .btn.wide{grid-column:1/-1;}
+#lab{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(780px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;z-index:41;padding:26px 28px;animation:zoom .4s both;}
+#lab .close{position:absolute;top:14px;right:14px;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.08);}
+.labtabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;padding:4px;border-radius:14px;background:rgba(255,255,255,.07);}
+.labtabs button{flex:1;min-width:150px;padding:10px 8px;border-radius:11px;font-weight:600;font-size:.9rem;color:var(--muted);background:transparent;}
+.labtabs button.on{background:rgba(125,211,252,.22);color:#fff;box-shadow:inset 0 0 0 1px rgba(125,211,252,.55);}
+#lab .lp{color:var(--muted);line-height:1.5;font-size:.97rem;margin:8px 0;}#lab .lp.small{font-size:.82rem;opacity:.85;}
+#lab .chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0;}
+#lab .chip{padding:7px 12px;border-radius:999px;font-size:.86rem;font-weight:600;color:var(--muted);background:rgba(255,255,255,.08);}
+#lab .chip.sm{padding:5px 10px;font-size:.8rem;}#lab .chip.on{background:rgba(125,211,252,.25);color:#fff;box-shadow:inset 0 0 0 1px rgba(125,211,252,.6);}
+#lab .lbl{font-size:.78rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-right:4px;}
+.lchart{width:100%;height:auto;display:block;margin:6px 0;background:rgba(255,255,255,.04);border-radius:14px;}
+.rng{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:4px 0;}.rng label{font-size:.85rem;color:var(--muted);}.rng b{color:#fff;margin-left:6px;}
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px;}
+.vbox{padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.07);}.vbox .k{font-size:.74rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);}
+.vbox .big{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.4rem;margin:2px 0;}.vbox .s{font-size:.82rem;color:var(--muted);}
+.won{margin-top:10px;padding:12px 14px;border-radius:14px;background:rgba(251,191,36,.14);border:1px solid rgba(251,191,36,.5);line-height:1.5;font-size:.93rem;}
+.warn{margin-top:10px;padding:10px 14px;border-radius:14px;background:rgba(255,255,255,.07);font-size:.88rem;color:var(--muted);}
+.labact{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;}
+.dates{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0;}.dates label{font-size:.85rem;color:var(--muted);display:flex;gap:8px;align-items:center;}
+.dates input{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:10px;padding:6px 8px;font:inherit;color-scheme:dark;}
+.cmp{position:relative;width:100%;max-height:50vh;margin:8px auto 4px;border-radius:16px;overflow:hidden;background:#000;}
+.cmp img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
+.cmp .tagA,.cmp .tagB{position:absolute;top:10px;padding:4px 10px;border-radius:999px;background:rgba(8,21,46,.75);font-size:.8rem;font-weight:700;}
+.cmp .tagA{left:10px;}.cmp .tagB{right:10px;}
+.cmp .cmsg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;background:rgba(8,21,46,.55);color:#fff;}
+.splay{display:flex;align-items:center;gap:16px;margin-top:10px;}.syear{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.3rem;}
+#audPanel{position:fixed;top:76px;right:20px;z-index:45;width:min(300px,calc(100% - 40px));padding:16px 18px;display:grid;gap:10px;}
+#audPanel .atitle{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.05rem;}
+.aslider{display:grid;grid-template-columns:1fr auto;gap:2px 8px;font-size:.84rem;color:var(--muted);align-items:center;}
+.aslider input{grid-column:1/-1;margin:0;height:22px;accent-color:#7dd3fc;}.aslider b{color:#fff;font-weight:600;}
+.acheck{display:flex;gap:8px;align-items:center;font-size:.86rem;color:var(--muted);}.acheck input{accent-color:#7dd3fc;width:16px;height:16px;}
+.zonebadge{margin-top:14px;padding:8px 14px;border-radius:14px;background:rgba(251,191,36,.14);border:1px solid rgba(251,191,36,.45);font-size:.9rem;display:inline-flex;gap:10px;align-items:center;flex-wrap:wrap;}
+.zonebadge button{padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.12);font-size:.8rem;font-weight:600;color:#fff;}
+.zsteps{margin:8px 0;padding-left:22px;color:var(--muted);line-height:1.5;font-size:.93rem;}.zsteps li{margin:3px 0;}
+.zdrop{display:grid;place-items:center;text-align:center;margin:10px 0;padding:26px 14px;border-radius:16px;border:2px dashed rgba(125,211,252,.5);background:rgba(255,255,255,.04);color:var(--muted);cursor:pointer;}
+.zdrop.over,.zdrop:hover,.zdrop:focus{background:rgba(125,211,252,.14);color:#fff;outline:none;}
+.zname{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:.85rem;color:var(--muted);margin:6px 0;}
+.zname input{flex:1;min-width:200px;background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:10px;padding:8px 10px;font:inherit;}
+.ztab{width:100%;border-collapse:collapse;font-size:.9rem;margin-top:6px;}.ztab td{padding:7px 8px;border-bottom:1px solid rgba(255,255,255,.1);}
+.zskip{margin:4px 0;padding-left:20px;font-size:.82rem;color:#fca5a5;}
+input[type=range]{cursor:pointer;touch-action:manipulation;}
+.langbtn{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:.9rem;letter-spacing:.04em;color:var(--ink);display:grid;place-items:center;}
+#langTitle{position:fixed;top:16px;right:16px;z-index:31;width:46px;height:46px;border-radius:15px;}
+.choices.two{grid-template-columns:repeat(2,1fr);}
+.choice.txt span{font-size:1.02rem;text-align:center;line-height:1.25;padding:0 6px;}
+.bars{margin-top:8px;width:100%;height:auto;max-height:200px;display:block;}
+.legrow{display:flex;gap:6px 18px;flex-wrap:wrap;margin:8px 0 4px;font-size:.84rem;color:var(--muted);}
+.legrow i{display:inline-block;width:16px;height:0;border-top:3px dashed;vertical-align:middle;margin-right:6px;}
+.legrow i.sq{width:11px;height:11px;border:0;border-radius:3px;margin-right:6px;}
+.mythq{font-family:'Space Grotesk',sans-serif;font-size:clamp(1.35rem,3.6vw,2rem);line-height:1.25;font-weight:700;margin:24px 0 22px;letter-spacing:-.01em;}
+.mythexp{font-size:1.05rem;line-height:1.55;color:var(--muted);margin-top:14px;}
+#tut{position:fixed;inset:0;z-index:46;display:grid;place-items:center;background:rgba(5,10,22,.55);backdrop-filter:blur(3px);padding:16px;}
+#tut .tcard{max-width:520px;width:100%;padding:26px 26px 20px;border-radius:24px;}
+#tut .tstep{font-size:.78rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);}
+#tut h2{margin:6px 0 10px;font-size:1.6rem;}
+#tut p{line-height:1.55;color:#dbe7ff;margin:0 0 16px;}
+#tut kbd{display:inline-block;min-width:1.6em;padding:1px 6px;margin:0 2px;border-radius:6px;background:rgba(255,255,255,.14);font-family:inherit;font-weight:700;text-align:center;}
+#tut .tdots{display:flex;gap:6px;margin-bottom:16px;}#tut .tdots i{width:28px;height:5px;border-radius:3px;background:rgba(255,255,255,.18);}#tut .tdots i.on{background:#7dd3fc;}
+#tut .tcert{display:flex;gap:6px;margin:-4px 0 16px;}#tut .tcert span{flex:1;text-align:center;padding:6px 0;border-radius:10px;background:rgba(255,255,255,.08);font-size:.78rem;}#tut .tcert b{display:block;font-size:1.05rem;}
+#tut .tact{display:flex;justify-content:space-between;gap:10px;}
+.gl{border-bottom:1.5px dotted rgba(125,211,252,.9);cursor:help;outline-offset:2px;}
+#glTip{position:fixed;z-index:60;padding:10px 12px;border-radius:12px;background:#0b1426;border:1px solid #2a3b5c;color:#e6efff;font-size:.86rem;line-height:1.45;box-shadow:0 10px 30px rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .12s;}
+#glTip.on{opacity:1;}
+.srcline{font-size:.8rem;color:var(--muted);margin-top:10px;}
+body.modal #audPanel{visibility:hidden;}
+@media (max-width:720px){ .choices.two{grid-template-columns:1fr;} #langBtn,#helpBtn,#labBtn{display:none;} .actions{grid-template-columns:1fr 1fr!important;} }
+
+/* panel de resultado compacto cuando la pantalla es baja (que los botones queden a la vista) */
+@media (max-height:860px) and (min-width:721px){
+  #panel{padding:20px 24px;}
+  #panel .head .ico{width:56px;height:56px;}
+  #panel h2{font-size:1.6rem;}
+  .result{margin-top:12px;gap:18px;grid-template-columns:150px 1fr;}
+  .viz svg{height:170px;width:auto;}
+  .big{font-size:3rem;}
+  .ba{margin-top:10px;}
+  .spark{max-height:84px;}
+  .meta{margin-top:10px;} .verdict{margin-top:10px;padding:8px 14px 8px 8px;} .verdict .ico{width:32px;height:32px;}
+  .pans{margin-top:8px;padding:8px 12px;font-size:.9rem;}
+  .persona{margin-top:12px;padding:10px 12px;}
+  .q{margin:16px 0 12px;}
+  .panel-actions{margin-top:12px;}
+}
+#finale .chain{grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:8px;}
+#finale .chain .n{padding:9px 4px;} #finale .chain .ico{width:38px;height:38px;} #finale .chain .v{font-size:.95rem;} #finale .chain .l{font-size:.7rem;}
 /* ---------- animaciones ---------- */
 @keyframes rise{from{opacity:0;transform:translate(var(--tx,0),18px);}to{opacity:1;transform:translate(var(--tx,0),0);}}
 #dialog{--tx:-50%;}
@@ -365,13 +467,15 @@ body.modal #card{visibility:hidden;}
 <div id="tags"></div>
 
 <section id="title">
+  <button class="glass iconbtn langbtn js-lang" id="langTitle" type="button">EN</button>
   <div class="card glass">
     <div class="logo" id="titleLogo"></div>
-    <h1 class="display">Detective del<br>Clima Andino</h1>
-    <p>Recorre el valle del río Santa y descubre, con datos de la NASA, qué le está pasando a su agua.</p>
+    <h1 class="display" data-i18n="title_h1">Detective del<br>Clima Andino</h1>
+    <p data-i18n="title_p">Recorre el valle del río Santa y descubre, con datos de la NASA, qué le está pasando a su agua.</p>
     <div id="loadBox" class="loadbox"><div class="loadtrack"><div id="loadBar"></div></div><div id="loadTxt">Preparando el valle… 0%</div></div>
-    <button class="btn hidden" id="startBtn" disabled><span>Empezar la investigación</span><span id="startGly"></span></button>
-    <div class="tiny">NASA Space Apps Challenge 2026 · Be an Earth System Trend Detective</div>
+    <button class="btn hidden" id="startBtn" disabled><span data-i18n="start">Empezar la investigación</span><span id="startGly"></span></button>
+    <a class="btn ghost sm edubtn" id="eduBtn" href="datos.html"><span data-i18n="edu_btn">Soy docente: solo quiero ver los datos</span></a>
+    <div class="tiny">NASA Space Apps Challenge 2026 · Be an Earth System Trend Detective<br>Fuerza Espacial</div>
   </div>
 </section>
 
@@ -382,9 +486,12 @@ body.modal #card{visibility:hidden;}
   </div>
   <div>
     <button class="glass iconbtn" id="bagBtn" title="Mochila (B)" aria-label="Mochila"></button>
-    <a class="glass iconbtn" id="dataBtn" href="datos.html" target="_blank" rel="noopener" title="Explorar los datos" aria-label="Explorar los datos"></a>
-    <button class="glass iconbtn" id="sciBtn" title="Cómo lo sabemos" aria-label="Cómo lo sabemos"></button>
-    <button class="glass iconbtn" id="sndBtn" title="Sonido" aria-label="Sonido"></button>
+    <a class="glass iconbtn" id="dataBtn" href="datos.html" target="_blank" rel="noopener" title="Explorar los datos" aria-label="Explorar los datos" data-i18n-title="data_btn" data-i18n-aria="data_btn"></a>
+    <button class="glass iconbtn" id="labBtn" title="Laboratorio" aria-label="Laboratorio" data-i18n-title="lab_btn" data-i18n-aria="lab_btn"></button>
+    <button class="glass iconbtn" id="sciBtn" title="Cómo lo sabemos" aria-label="Cómo lo sabemos" data-i18n-title="sci_btn" data-i18n-aria="sci_btn"></button>
+    <button class="glass iconbtn" id="helpBtn" title="Cómo se juega" aria-label="Cómo se juega" data-i18n-title="help_btn" data-i18n-aria="help_btn"></button>
+    <button class="glass iconbtn langbtn js-lang" id="langBtn" type="button">EN</button>
+    <button class="glass iconbtn" id="sndBtn" title="Sonido" aria-label="Sonido" data-i18n-title="snd_btn" data-i18n-aria="snd_btn"></button>
   </div>
 </header>
 
@@ -398,25 +505,25 @@ body.modal #card{visibility:hidden;}
   <div class="cap glass"><span id="inspIco"></span><div class="ct"><div class="k" id="inspKicker"></div><b id="inspTitle"></b><p id="inspText"></p></div><span class="key" id="inspKey"></span></div>
 </div>
 <div id="hint" class="glass hidden">
-  <span class="k"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> caminar</span>
-  <span class="k"><kbd>arrastra</kbd> mirar</span>
-  <span class="k"><kbd>Shift</kbd> correr</span>
-  <span class="k"><kbd>1</kbd>–<kbd>4</kbd> herramienta en mano</span>
-  <span class="k"><kbd>E</kbd> usar</span>
-  <span class="k"><kbd>Q</kbd> ver la pista</span>
-  <span class="k"><kbd>B</kbd> mochila</span>
+  <span class="k"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <span data-i18n="hint_walk">caminar</span></span>
+  <span class="k"><kbd data-i18n="hint_drag">arrastra</kbd> <span data-i18n="hint_look">mirar</span></span>
+  <span class="k"><kbd>Shift</kbd> <span data-i18n="hint_run">correr</span></span>
+  <span class="k"><kbd>1</kbd>–<kbd>4</kbd> <span data-i18n="hint_tool">herramienta en mano</span></span>
+  <span class="k"><kbd>E</kbd> <span data-i18n="hint_use">usar</span></span>
+  <span class="k"><kbd>Q</kbd> <span data-i18n="hint_hint">ver la pista</span></span>
+  <span class="k"><kbd>B</kbd> <span data-i18n="hint_bag">mochila</span></span>
 </div>
 
 <div id="dialog" class="glass hidden">
   <div id="dlgAvatar"></div>
   <div style="flex:1;min-width:0">
-    <div class="who">Inti · guardián del río</div>
+    <div class="who" id="dlgWho">Inti · guardián del río</div>
     <div class="line" id="dlgLine"></div>
   </div>
   <div class="more" id="dlgMore"></div>
 </div>
 
-<div id="bubble" class="glass hidden" role="status"><div class="who">Inti</div><div id="bubbleText"></div><span id="bubbleMore"></span></div>
+<div id="bubble" class="glass hidden" role="status"><div class="who" id="bubbleWho">Inti</div><div id="bubbleText"></div><span id="bubbleMore"></span></div>
 <div id="card" class="glass hidden" role="status"></div>
 <div id="joy" class="hidden" aria-label="Mover"><div id="joyKnob"></div></div>
 <div id="binoc" class="hidden"><svg id="binocSvg" preserveAspectRatio="none" aria-hidden="true"></svg><div id="binocLabels"></div>
@@ -428,9 +535,13 @@ body.modal #card{visibility:hidden;}
 <section id="panel" class="glass hidden" role="dialog" aria-modal="true"></section>
 <section id="finale" class="glass hidden"></section>
 <section id="science" class="glass hidden" role="dialog" aria-modal="true"></section>
+<section id="lab" class="glass hidden" role="dialog" aria-modal="true"></section>
+<div id="tut" class="hidden" role="dialog" aria-modal="true" aria-labelledby="tutTitle"></div>
+<div id="audPanel" class="glass hidden"></div>
 
-<script src="data.js?v=20261115f"></script>
+<script src="data.js?v=20261115g"></script>
+<script src="custom.js?v=20261115g"></script>
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
-<script type="module" src="game.js?v=20261115f"></script>
+<script type="module" src="game.js?v=20261115g"></script>
 </body>
 </html>

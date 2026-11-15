@@ -1,17 +1,3 @@
-"""
-Lee CSV de Giovanni ("Time Series, Area-Averaged"), los pasa a series mensuales
-con unidades legibles y aplica el análisis de tendencia de trend_analysis.py
-(anomalías sin estacionalidad + Mann-Kendall Hamed-Rao + pendiente de Sen).
-
-    python giovanni_trends.py carpeta_o_archivos*.csv --out resultados
-
-Salidas en --out:
-    resumen_tendencias.csv     una fila por variable
-    series_mensuales.csv       todas las series alineadas por mes
-    trend_<variable>.png       serie de anomalías con la recta de Sen
-    panel_cuenca.png           las variables principales en un solo gráfico
-"""
-
 import argparse
 import glob
 import io

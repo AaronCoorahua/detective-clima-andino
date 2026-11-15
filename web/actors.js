@@ -339,3 +339,118 @@ export function heartSprite() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   return new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false });
 }
+
+// ---------------------------------------------------------------- vecinos del valle (mismo estilo que Inti)
+// look: { skin, hair, top, accent, band, bottom, skirt, hat: "sombrero"|"chullo"|"casco"|null, hatColor, braids, shawl, age }
+export function buildVillager(look) {
+  const L = { skin: "#c58a5c", hair: "#1c120c", top: "#2f5f8a", accent: "#f2b632", bottom: "#3a2c25", skirt: false, hat: null, hatColor: "#3b2a20", band: "#d63a4a", braids: false, shawl: null, age: 0, ...look };
+  const root = new THREE.Group();
+  const skin = M(L.skin, { roughness: 0.6 }), hairM = M(L.hair, { roughness: 0.5 }), dark = M("#24160e", { roughness: 0.4 });
+  const cloth = new THREE.MeshStandardMaterial({ map: weave([L.top], [[60, 10, L.accent], [70, 14, L.band, L.accent], [84, 10, L.accent]], 256, 256, 2), roughness: 0.95 });
+  // pollera o pantalón
+  if (L.skirt) {
+    const pts = [[0.22, 1.08], [0.3, 0.95], [0.44, 0.6], [0.52, 0.32], [0.53, 0.28]].map(([r, y]) => new THREE.Vector2(r, y));
+    const skirtTex = weave([L.bottom], [[200, 18, L.accent], [222, 10, L.band]], 256, 256, 3);
+    root.add(new THREE.Mesh(new THREE.LatheGeometry(pts, 36), new THREE.MeshStandardMaterial({ map: skirtTex, roughness: 0.95, side: THREE.DoubleSide })));
+    for (const sx of [-0.1, 0.1]) {
+      const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.2, 6, 10), skin); leg.position.set(sx, 0.17, 0);
+      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.06, 0.2), M("#2a1d14")); shoe.position.set(sx, 0.03, 0.04);
+      root.add(leg, shoe);
+    }
+  } else {
+    for (const sx of [-0.11, 0.11]) {
+      const hip = new THREE.Group(); hip.position.set(sx, 0.62, 0);
+      const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.42, 6, 12), M(L.bottom)); leg.position.y = -0.27;
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.06, 0.24), M("#2a1d14")); foot.position.set(0, -0.58, 0.05);
+      hip.add(leg, foot); root.add(hip);
+    }
+  }
+  // torso, manta y brazos
+  const prof = [[0.01, 0.6], [0.19, 0.6], [0.22, 0.68], [0.215, 0.9], [0.235, 1.16], [0.25, 1.3], [0.2, 1.39], [0.1, 1.44], [0.01, 1.45]].map(([r, y]) => new THREE.Vector2(r, y));
+  const torso = new THREE.Mesh(new THREE.LatheGeometry(prof, 32), cloth); torso.scale.set(1, 1, 0.78);   // chompa: hombros anchos, cintura
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.03, 8, 20), new THREE.MeshStandardMaterial({ color: L.accent, roughness: 0.9 })); collar.rotation.x = Math.PI / 2; collar.position.y = 1.43;
+  root.add(torso, collar);
+  if (L.shawl) {   // lliclla: manta tejida sobre los hombros
+    const lt = weave([L.shawl], [[40, 22, L.accent, L.band], [120, 22, L.band, L.accent], [200, 22, L.accent, L.band]], 256, 256, 2);
+    const ll = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.33, 0.34, 28, 1, true), new THREE.MeshStandardMaterial({ map: lt, roughness: 0.95, side: THREE.DoubleSide }));
+    ll.position.y = 1.24; ll.scale.z = 0.85; root.add(ll);
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), M(L.band)); knot.position.set(0, 1.18, 0.27); root.add(knot);
+  }
+  const arms = [];
+  for (const sx of [-1, 1]) {
+    const sh = new THREE.Group(); sh.position.set(0.26 * sx, 1.33, 0);
+    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.36, 6, 10), cloth); arm.position.y = -0.22;
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.06, 14, 10), skin); hand.position.y = -0.47;
+    sh.add(arm, hand); sh.rotation.z = 0.12 * sx; root.add(sh); arms.push(sh);
+  }
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.12, 12), skin); neck.position.y = 1.42; root.add(neck);
+  // cabeza grande y expresiva, como la de Inti
+  const head = new THREE.Group(); head.position.y = 1.68;
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.27, 40, 28), skin); skull.scale.set(1, 0.96, 0.95);
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.284, 36, 20, Math.PI * 0.85, Math.PI * 1.3, 0, Math.PI * (L.skirt ? 0.7 : 0.6)), hairM);
+  const bangs = new THREE.Mesh(new THREE.SphereGeometry(0.278, 30, 12, Math.PI * 0.15, Math.PI * 0.7, 0, Math.PI * 0.3), hairM); bangs.rotation.y = Math.PI;
+  const eyes = new THREE.Group();
+  const white = new THREE.MeshStandardMaterial({ color: "#fbf7f0", roughness: 0.25 }), iris = new THREE.MeshStandardMaterial({ color: "#3b2414", roughness: 0.2 }), shine = new THREE.MeshBasicMaterial({ color: "#ffffff" });
+  for (const sx of [-0.095, 0.095]) {
+    const e = new THREE.Group(); e.position.set(sx, 0.01, 0.235);
+    const s = new THREE.Mesh(new THREE.SphereGeometry(0.046, 20, 14), white); s.scale.set(0.9, 1.05, 0.45);
+    const ir = new THREE.Mesh(new THREE.SphereGeometry(0.031, 18, 12), iris); ir.position.z = 0.016; ir.scale.set(1, 1.1, 0.5);
+    const hl = new THREE.Mesh(new THREE.SphereGeometry(0.009, 8, 6), shine); hl.position.set(0.011, 0.015, 0.032);
+    e.add(s, ir, hl); eyes.add(e);
+    const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.008, 0.05, 4, 6), hairM);
+    brow.rotation.z = Math.PI / 2 + (sx > 0 ? -0.12 : 0.12); brow.position.set(sx, 0.082, 0.236); head.add(brow);
+    const cheek = new THREE.Mesh(new THREE.CircleGeometry(0.038, 20), new THREE.MeshBasicMaterial({ color: "#ff8a8a", transparent: true, opacity: 0.4, depthWrite: false }));
+    cheek.position.set(sx * 1.65, -0.07, 0.205); cheek.rotation.y = sx > 0 ? 0.6 : -0.6; head.add(cheek);
+  }
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 10), M("#a96d45")); nose.position.set(0, -0.04, 0.262);
+  const smile = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.009, 8, 20, Math.PI), dark); smile.rotation.z = Math.PI; smile.position.set(0, -0.1, 0.24);
+  const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.03, 14, 10), M("#5a1f1a")); mouth.position.set(0, -0.11, 0.238); mouth.scale.set(1.1, 0.2, 0.4);
+  head.add(skull, hair, bangs, eyes, nose, smile, mouth);
+  if (L.age) {   // canas y bigote para los mayores
+    const grey = M("#bdb6ac", { roughness: 0.6 }); hair.material = grey; bangs.material = grey;
+    const mus = new THREE.Mesh(new THREE.CapsuleGeometry(0.014, 0.08, 4, 8), M("#d8d2c8")); mus.rotation.z = Math.PI / 2; mus.position.set(0, -0.075, 0.25); head.add(mus);
+  }
+  if (L.braids) for (const sx of [-1, 1]) {
+    const br = new THREE.Mesh(new THREE.CapsuleGeometry(0.035, 0.5, 6, 10), hairM); br.position.set(0.17 * sx, -0.3, -0.13); br.rotation.z = 0.08 * sx;
+    const tie = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 8), M(L.band)); tie.position.set(0.19 * sx, -0.58, -0.13);
+    head.add(br, tie);
+  }
+  if (L.hat === "sombrero") {   // sombrero de paño andino: copa alta y ala ancha
+    const felt = M(L.hatColor, { roughness: 0.9 });
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.025, 40), felt); brim.position.y = 0.17;
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.25, 0.3, 32), felt); crown.position.y = 0.33;
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.255, 0.255, 0.05, 32), M(L.band)); band.position.y = 0.21;
+    head.add(brim, crown, band);
+  } else if (L.hat === "chullo") {
+    const tex = weave([L.hatColor], [[40, 18, L.accent, L.band], [110, 20, "#ffffff", L.band], [190, 16, L.accent]], 256, 256, 2);
+    const pts = [[0.262, 0.115], [0.272, 0.16], [0.258, 0.24], [0.205, 0.32], [0.12, 0.385], [0, 0.42]].map(([r, y]) => new THREE.Vector2(r, y));
+    const dome = new THREE.Mesh(new THREE.LatheGeometry(pts, 40), new THREE.MeshStandardMaterial({ map: tex, roughness: 1, side: THREE.DoubleSide }));
+    const pom = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 10), M(L.accent)); pom.position.y = 0.46;
+    head.add(dome, pom);
+  } else if (L.hat === "casco") {   // casco de seguridad (operador de la central)
+    const plastic = M(L.hatColor, { roughness: 0.35 });
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(0.29, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), plastic); shell.position.y = 0.06;
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.02, 8, 36), plastic); rim.rotation.x = Math.PI / 2; rim.position.y = 0.06;
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.02, 0.12), plastic); visor.position.set(0, 0.06, 0.32);
+    head.add(shell, rim, visor);
+  }
+  root.add(head);
+  root.traverse((o) => { if (o.isMesh) { o.castShadow = o.material.depthWrite !== false; o.receiveShadow = true; } });
+  let blink = 1 + Math.random() * 3, talkT = 0;
+  return {
+    group: root, headTop: L.hat === "sombrero" ? 2.18 : 2.12, head,
+    update(dt, t, { talking = false, waving = false } = {}) {
+      const breathe = Math.sin(t * 2) * 0.01;
+      torso.scale.set(1 + breathe, 1, 0.78 + breathe);
+      head.position.y = 1.68 + breathe * 0.6;
+      blink -= dt; eyes.scale.y = blink < 0.12 && blink > 0 ? 0.12 : 1; if (blink < 0) blink = 2.5 + Math.random() * 3;
+      talkT += dt;
+      mouth.scale.y = talking ? 0.2 + Math.abs(Math.sin(talkT * 13)) * 0.9 : 0.2; smile.visible = !talking;
+      head.rotation.x = talking ? Math.sin(talkT * 3) * 0.06 : 0;
+      head.rotation.z = Math.sin(t * 0.7) * 0.04;
+      const wantR = waving ? 2.5 + Math.sin(t * 9) * 0.35 : talking ? 0.45 + Math.sin(talkT * 2.4) * 0.3 : 0.12;
+      arms[1].rotation.z += (wantR - arms[1].rotation.z) * Math.min(1, dt * 6);
+      arms[1].rotation.x = waving ? 0 : talking ? -0.5 : 0;
+    },
+  };
+}

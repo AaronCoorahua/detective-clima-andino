@@ -25,7 +25,11 @@ const PENTA_HI = ["E5", "G5", "A5", "B5", "D5"];
 
 export function createAudio() {
   let ctx = null, master, musicBus, sfxBus, ambBus, reverb, river, wind, breath;
-  let enabled = true, musicTimer = null;
+  let enabled = true, musicTimer = null, birdTimer = null;
+  // Volúmenes graduables (se recuerdan entre visitas)
+  const VOL = { master: 0.9, music: 0.55, amb: 0.7, sfx: 0.9, birds: true, muted: false };
+  try { Object.assign(VOL, JSON.parse(localStorage.getItem("dca-audio2") || "{}")); } catch {}
+  enabled = !VOL.muted;
   const cache = new Map();
 
   const now = () => ctx.currentTime;
@@ -142,26 +146,53 @@ export function createAudio() {
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + sec);
     o.connect(g).connect(sfxBus); o.start(t); o.stop(t + sec + 0.02);
   }
+  const save = () => { try { localStorage.setItem("dca-audio2", JSON.stringify(VOL)); } catch {} };
+  // Pájaros de vez en cuando (trinos cortos que suben de tono), repartidos a izquierda y derecha
+  function chirp() {
+    if (!ctx || !enabled || !VOL.birds) return;
+    const t0 = now() + 0.05, base = 2300 + Math.random() * 1900, count = 2 + Math.floor(Math.random() * 3);
+    const pan = ctx.createStereoPanner(); pan.pan.value = Math.random() * 1.6 - 0.8; pan.connect(ambBus);
+    for (let i = 0; i < count; i++) {
+      const o = ctx.createOscillator(), gn = ctx.createGain(), st = t0 + i * 0.13, f = base * (1 + (i % 2) * 0.12);
+      o.type = "sine"; o.frequency.setValueAtTime(f, st); o.frequency.exponentialRampToValueAtTime(f * 1.35, st + 0.07);
+      gn.gain.setValueAtTime(0, st); gn.gain.linearRampToValueAtTime(0.045, st + 0.015); gn.gain.exponentialRampToValueAtTime(0.0001, st + 0.1);
+      o.connect(gn).connect(pan); o.start(st); o.stop(st + 0.12);
+    }
+  }
+  function birdLoop() { clearTimeout(birdTimer); if (!ctx || !enabled || !VOL.birds) return; birdTimer = setTimeout(() => { chirp(); birdLoop(); }, 5000 + Math.random() * 9000); }
   const notes = (list, gap, vol, bright = 0.85) => list.forEach((n, i) => pluck(N[n], now() + i * gap, vol, sfxBus, bright, 1.4));
 
   const api = {
     start() {
       if (ctx) return;
       ctx = new (window.AudioContext || window.webkitAudioContext)();
-      master = ctx.createGain(); master.gain.value = enabled ? 0.9 : 0; master.connect(ctx.destination);
+      master = ctx.createGain(); master.gain.value = enabled ? VOL.master : 0; master.connect(ctx.destination);
       reverb = ctx.createConvolver(); reverb.buffer = impulse(2.8, 2.6);
       const wet = ctx.createGain(); wet.gain.value = 0.32; reverb.connect(wet).connect(master);
-      musicBus = ctx.createGain(); musicBus.gain.value = 0.5; musicBus.connect(master); musicBus.connect(reverb);
-      sfxBus = ctx.createGain(); sfxBus.gain.value = 0.9; sfxBus.connect(master);
+      musicBus = ctx.createGain(); musicBus.gain.value = VOL.music; musicBus.connect(master); musicBus.connect(reverb);
+      sfxBus = ctx.createGain(); sfxBus.gain.value = VOL.sfx; sfxBus.connect(master);
       const sfxWet = ctx.createGain(); sfxWet.gain.value = 0.25; sfxBus.connect(sfxWet).connect(reverb);
-      ambBus = ctx.createGain(); ambBus.gain.value = 1; ambBus.connect(master);
+      ambBus = ctx.createGain(); ambBus.gain.value = VOL.amb; ambBus.connect(master);
       breath = noiseBuffer(1.5, "white");
       wind = loopNoise("brown", "lowpass", 480, 0.7, 0.035);
       river = loopNoise("pink", "bandpass", 850, 0.55, 0);
-      startMusic();
+      startMusic(); birdLoop();
     },
-    setEnabled(on) { enabled = on; if (master) master.gain.setTargetAtTime(on ? 0.9 : 0, now(), 0.1); },
+    setEnabled(on) { enabled = on; VOL.muted = !on; save(); if (master) master.gain.setTargetAtTime(on ? VOL.master : 0, now(), 0.1); birdLoop(); },
     get enabled() { return enabled; },
+    get vol() { return { ...VOL }; },
+    setVol(k, v) {
+      VOL[k] = v; save();
+      if (!ctx) return;
+      const n = now();
+      if (k === "master") master.gain.setTargetAtTime(enabled ? v : 0, n, 0.05);
+      if (k === "music") musicBus.gain.setTargetAtTime(v, n, 0.05);
+      if (k === "amb") ambBus.gain.setTargetAtTime(v, n, 0.05);
+      if (k === "sfx") sfxBus.gain.setTargetAtTime(v, n, 0.05);
+      if (k === "birds") birdLoop();
+    },
+    context() { api.start(); return ctx; },
+    output() { api.start(); return master; },
     river(level) { if (ctx) river.gain.gain.setTargetAtTime(level * 0.32, now(), 0.25); },
     // efectos
     click() { if (ctx) pluck(N.E5, now(), 0.12, sfxBus, 0.8, 0.6); },
