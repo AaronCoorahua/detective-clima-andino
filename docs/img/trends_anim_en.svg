@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 420" width="1100" height="420" role="img" aria-label="Two clear signals in 45 years of NASA data">
+<style>@keyframes draw{to{stroke-dashoffset:0}}@keyframes fade{from{opacity:0}to{opacity:1}}.ln{animation:draw 2.8s ease-in-out forwards}.dt,.tr{opacity:0;animation:fade .5s forwards}text{font-family:Segoe UI,Helvetica,Arial,sans-serif}.lb{fill:#d6e6ff;font-size:15px;font-weight:600}.ax{fill:#7f93b5;font-size:12px}.big{font-size:20px;font-weight:800}.h{fill:#fff;font-size:22px;font-weight:800}.s{fill:#8fb4e8;font-size:13px}@media (prefers-reduced-motion: reduce){.ln{animation:none;stroke-dashoffset:0}.dt,.tr{animation:none;opacity:1}}</style>
+<rect width="1100" height="420" rx="22" fill="#0b1426"/>
+<text x="40" y="46" class="h">Two clear signals in 45 years of NASA data</text>
+<text x="70" y="96" class="lb">Air temperature (MERRA-2), °C</text>
+<line x1="70" y1="340" x2="470" y2="340" stroke="#2a3b5c"/>
+<text x="70.0" y="358" class="ax" text-anchor="middle">1980</text>
+<text x="157.0" y="358" class="ax" text-anchor="middle">1990</text>
+<text x="243.9" y="358" class="ax" text-anchor="middle">2000</text>
+<text x="330.9" y="358" class="ax" text-anchor="middle">2010</text>
+<text x="417.8" y="358" class="ax" text-anchor="middle">2020</text>
+<line x1="70" x2="470" y1="317.7" y2="317.7" stroke="#1c2a44" stroke-dasharray="2 4"/><text x="62" y="321.7" class="ax" text-anchor="end">8.3</text>
+<line x1="70" x2="470" y1="225.0" y2="225.0" stroke="#1c2a44" stroke-dasharray="2 4"/><text x="62" y="229.0" class="ax" text-anchor="end">9.7</text>
+<line x1="70" x2="470" y1="132.3" y2="132.3" stroke="#1c2a44" stroke-dasharray="2 4"/><text x="62" y="136.3" class="ax" text-anchor="end">11.1</text>
+<polyline points="78.7,271.8 87.4,277.4 96.1,213.8 104.8,317.7 113.5,298.8 122.2,286.1 130.9,247.8 139.6,254.5 148.3,283.5 157.0,238.3 165.7,238.2 174.3,237.6 183.0,276.5 191.7,277.4 200.4,247.5 209.1,260.7 217.8,230.0 226.5,224.0 235.2,275.4 243.9,274.7 252.6,250.8 261.3,233.1 270.0,206.0 278.7,220.0 287.4,220.2 296.1,228.5 304.8,212.8 313.5,233.1 322.2,206.9 330.9,172.6 339.6,227.4 348.3,228.2 357.0,224.8 365.7,234.5 374.3,225.0 383.0,218.3 391.7,271.1 400.4,272.7 409.1,210.1 417.8,182.1 426.5,198.2 435.2,196.1 443.9,161.5 452.6,132.3 461.3,245.8" fill="none" stroke="#ff6b6b" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="1245" stroke-dashoffset="1245" class="ln" style="animation-delay:0.3s;--l:1245"/>
+<circle cx="78.7" cy="271.8" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:0.30s"/>
+<circle cx="87.4" cy="277.4" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:0.36s"/>
+<circle cx="96.1" cy="213.8" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:0.42s"/>
+<circle cx="104.8" cy="317.7" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:0.47s"/>
+<circle cx="113.5" cy="298.8" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:0.53s"/>
+<circle cx="122.2" cy="286.1" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:0.59s"/>
+<circle cx="130.9" cy="247.8" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:0.65s"/>
+<circle cx="139.6" cy="254.5" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:0.70s"/>
+<circle cx="148.3" cy="283.5" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:0.76s"/>
+<circle cx="157.0" cy="238.3" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:0.82s"/>
+<circle cx="165.7" cy="238.2" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:0.88s"/>
+<circle cx="174.3" cy="237.6" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:0.94s"/>
+<circle cx="183.0" cy="276.5" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:0.99s"/>
+<circle cx="191.7" cy="277.4" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:1.05s"/>
+<circle cx="200.4" cy="247.5" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:1.11s"/>
+<circle cx="209.1" cy="260.7" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:1.17s"/>
+<circle cx="217.8" cy="230.0" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:1.22s"/>
+<circle cx="226.5" cy="224.0" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:1.28s"/>
+<circle cx="235.2" cy="275.4" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:1.34s"/>
+<circle cx="243.9" cy="274.7" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:1.40s"/>
+<circle cx="252.6" cy="250.8" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:1.46s"/>
+<circle cx="261.3" cy="233.1" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:1.51s"/>
+<circle cx="270.0" cy="206.0" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:1.57s"/>
+<circle cx="278.7" cy="220.0" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:1.63s"/>
+<circle cx="287.4" cy="220.2" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:1.69s"/>
+<circle cx="296.1" cy="228.5" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:1.74s"/>
+<circle cx="304.8" cy="212.8" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:1.80s"/>
+<circle cx="313.5" cy="233.1" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:1.86s"/>
+<circle cx="322.2" cy="206.9" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:1.92s"/>
+<circle cx="330.9" cy="172.6" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:1.98s"/>
+<circle cx="339.6" cy="227.4" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:2.03s"/>
+<circle cx="348.3" cy="228.2" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:2.09s"/>
+<circle cx="357.0" cy="224.8" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:2.15s"/>
+<circle cx="365.7" cy="234.5" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:2.21s"/>
+<circle cx="374.3" cy="225.0" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:2.26s"/>
+<circle cx="383.0" cy="218.3" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:2.32s"/>
+<circle cx="391.7" cy="271.1" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:2.38s"/>
+<circle cx="400.4" cy="272.7" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:2.44s"/>
+<circle cx="409.1" cy="210.1" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:2.50s"/>
+<circle cx="417.8" cy="182.1" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:2.55s"/>
+<circle cx="426.5" cy="198.2" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:2.61s"/>
+<circle cx="435.2" cy="196.1" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:2.67s"/>
+<circle cx="443.9" cy="161.5" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:2.73s"/>
+<circle cx="452.6" cy="132.3" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:2.78s"/>
+<circle cx="461.3" cy="245.8" r="2.6" fill="#ff6b6b" class="dt" style="animation-delay:2.84s"/>
+<line x1="78.7" y1="280.6" x2="461.3" y2="199.3" stroke="#fbbf24" stroke-width="3" stroke-linecap="round" class="tr" style="animation-delay:3.0999999999999996s"/>
+<text x="469.3" y="204.3" class="big tr" fill="#fbbf24" style="animation-delay:3.5s">+1.2 °C</text>
+<text x="610" y="96" class="lb">Groundwater base flow (GLDAS 2.1), mm/yr</text>
+<line x1="610" y1="340" x2="1010" y2="340" stroke="#2a3b5c"/>
+<text x="610.0" y="358" class="ax" text-anchor="middle">1980</text>
+<text x="697.0" y="358" class="ax" text-anchor="middle">1990</text>
+<text x="783.9" y="358" class="ax" text-anchor="middle">2000</text>
+<text x="870.9" y="358" class="ax" text-anchor="middle">2010</text>
+<text x="957.8" y="358" class="ax" text-anchor="middle">2020</text>
+<line x1="610" x2="1010" y1="317.7" y2="317.7" stroke="#1c2a44" stroke-dasharray="2 4"/><text x="602" y="321.7" class="ax" text-anchor="end">85</text>
+<line x1="610" x2="1010" y1="225.0" y2="225.0" stroke="#1c2a44" stroke-dasharray="2 4"/><text x="602" y="229.0" class="ax" text-anchor="end">258</text>
+<line x1="610" x2="1010" y1="132.3" y2="132.3" stroke="#1c2a44" stroke-dasharray="2 4"/><text x="602" y="136.3" class="ax" text-anchor="end">431</text>
+<polyline points="783.9,212.8 792.6,165.7 801.3,193.7 810.0,218.4 818.7,230.4 827.4,203.3 836.1,132.3 844.8,227.7 853.5,139.6 862.2,194.7 870.9,260.2 879.6,267.8 888.3,209.0 897.0,255.8 905.7,218.5 914.3,237.4 923.0,261.3 931.7,160.8 940.4,183.1 949.1,247.4 957.8,285.4 966.5,299.5 975.2,258.8 983.9,298.8 992.6,317.7 1001.3,235.3" fill="none" stroke="#2dd4bf" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="1159" stroke-dashoffset="1159" class="ln" style="animation-delay:1.2s;--l:1159"/>
+<circle cx="783.9" cy="212.8" r="2.6" fill="#2dd4bf" class="dt" style="animation-delay:1.20s"/>
+<circle cx="792.6" cy="165.7" r="2.6" fill="#2dd4bf" class="dt" style="animation-delay:1.30s"/>
+<circle cx="801.3" cy="193.7" r="2.6" fill="#2dd4bf" class="dt" style="animation-delay:1.40s"/>
+<circle cx="810.0" cy="218.4" r="2.6" fill="#2dd4bf" class="dt" style="animation-delay:1.50s"/>
+<circle cx="818.7" cy="230.4" r="2.6" fill="#2dd4bf" class="dt" style="animation-delay:1.60s"/>
+<circle cx="827.4" cy="203.3" r="2.6" fill="#2dd4bf" class="dt" style="animation-delay:1.70s"/>
+<circle cx="836.1" cy="132.3" r="2.6" fill="#2dd4bf" class="dt" style="animation-delay:1.80s"/>
+<circle cx="844.8" cy="227.7" r="2.6" fill="#2dd4bf" class="dt" style="animation-delay:1.90s"/>
+<circle cx="853.5" cy="139.6" r="2.6" fill="#2dd4bf" class="dt" style="animation-delay:2.00s"/>
+<circle cx="862.2" cy="194.7" r="2.6" fill="#2dd4bf" class="dt" style="animation-delay:2.10s"/>
+<circle cx="870.9" cy="260.2" r="2.6" fill="#2dd4bf" class="dt" style="animation-delay:2.20s"/>
+<circle cx="879.6" cy="267.8" r="2.6" fill="#2dd4bf" class="dt" style="animation-delay:2.30s"/>
+<circle cx="888.3" cy="209.0" r="2.6" fill="#2dd4bf" class="dt" style="animation-delay:2.40s"/>
+<circle cx="897.0" cy="255.8" r="2.6" fill="#2dd4bf" class="dt" style="animation-delay:2.50s"/>
+<circle cx="905.7" cy="218.5" r="2.6" fill="#2dd4bf" class="dt" style="animation-delay:2.60s"/>
+<circle cx="914.3" cy="237.4" r="2.6" fill="#2dd4bf" class="dt" style="animation-delay:2.70s"/>
+<circle cx="923.0" cy="261.3" r="2.6" fill="#2dd4bf" class="dt" style="animation-delay:2.80s"/>
+<circle cx="931.7" cy="160.8" r="2.6" fill="#2dd4bf" class="dt" style="animation-delay:2.90s"/>
+<circle cx="940.4" cy="183.1" r="2.6" fill="#2dd4bf" class="dt" style="animation-delay:3.00s"/>
+<circle cx="949.1" cy="247.4" r="2.6" fill="#2dd4bf" class="dt" style="animation-delay:3.10s"/>
+<circle cx="957.8" cy="285.4" r="2.6" fill="#2dd4bf" class="dt" style="animation-delay:3.20s"/>
+<circle cx="966.5" cy="299.5" r="2.6" fill="#2dd4bf" class="dt" style="animation-delay:3.30s"/>
+<circle cx="975.2" cy="258.8" r="2.6" fill="#2dd4bf" class="dt" style="animation-delay:3.40s"/>
+<circle cx="983.9" cy="298.8" r="2.6" fill="#2dd4bf" class="dt" style="animation-delay:3.50s"/>
+<circle cx="992.6" cy="317.7" r="2.6" fill="#2dd4bf" class="dt" style="animation-delay:3.60s"/>
+<circle cx="1001.3" cy="235.3" r="2.6" fill="#2dd4bf" class="dt" style="animation-delay:3.70s"/>
+<line x1="783.9" y1="205.5" x2="1001.3" y2="260.6" stroke="#fbbf24" stroke-width="3" stroke-linecap="round" class="tr" style="animation-delay:4.0s"/>
+<text x="1009.3" y="265.6" class="big tr" fill="#fbbf24" style="animation-delay:4.4s">−35 %</text>
+<line x1="40" y1="392" x2="64" y2="392" stroke="#fbbf24" stroke-width="3"/><text x="72" y="396" class="s">Sen trend</text><text x="200" y="396" class="s">Annual means, upper Santa basin. Mann-Kendall with Hamed-Rao correction, p &lt; 0.001 for both.</text>
+</svg>

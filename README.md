@@ -35,7 +35,7 @@ The central message: **the upper Santa basin is warming clearly, and the water t
 
 ## The challenge
 
-This project answers the NASA Space Apps Challenge 2026 challenge [Be an Earth System Trend Detective](https://www.spaceappschallenge.org/2026/challenges/).
+This project by team **Fuerza Espacial** answers the NASA Space Apps Challenge 2026 challenge [Be an Earth System Trend Detective](https://www.spaceappschallenge.org/2026/challenges/).
 
 | | |
 |---|---|
@@ -75,7 +75,7 @@ This project answers the NASA Space Apps Challenge 2026 challenge [Be an Earth S
 | **8. Local voices and Quechua names** | Each station opens with a local character (a farmer from Carhuaz, a market vendor from Huaraz, a hydropower operator...) whose real question the data answers. Stations also carry Quechua names with translation (Yaku, Para, Rit'i...), pending review by Quechua speakers. | `web/personas.js` |
 | **9. Share card, river by year, dry vs wet season** | At the end, download a PNG card with your detective rank and top 3 findings. The time machine now also changes the river level with the yearly groundwater, and a season button switches the landscape between wet season and dry season (May to September) using monthly averages. | `web/card.js`, `web/game.js` |
 | **10. Lab** | Three experiments: *Make the data lie* (pick start and end years and watch the trend and p-value change; find the window that flips the verdict), *See it from space* (before and after slider with NASA GIBS imagery of the Cordillera Blanca) and *Hear 45 years* (temperature as rising notes, groundwater as fading water). | `web/lab.js` |
-| **11. Your zone** | Upload your own NASA Giovanni CSVs (temperature, IMERG rainfall, GLDAS groundwater or runoff) in the Lab and the game rebuilds itself around them: the same Mann-Kendall test with Hamed-Rao correction and Sen's slope, run in the browser (`zona.js`, checked to match the Python results exactly), one station per variable you provide, and the Lab's GIBS imagery centred on your bounding box. Nothing is uploaded to a server. Local characters, Quechua names and the El Nino and snow stations are omitted for other regions, and a button returns to the Santa basin. The 3D scenery stays Andean. |
+| **11. Your zone** | Upload your own NASA Giovanni CSVs (temperature, IMERG rainfall, GLDAS groundwater or runoff) in the Lab and the game rebuilds itself around them: the same Mann-Kendall test with Hamed-Rao correction and Sen's slope, run in the browser (`zona.js`, checked to match the Python results exactly), one station per variable you provide, and the Lab's GIBS imagery centred on your bounding box. Nothing is uploaded to a server. A one-click example uses real Giovanni series for the Rímac basin (Lima), included in `web/ejemplos/rimac/`. Local characters, Quechua names and the El Nino and snow stations are omitted for other regions, and a button returns to the Santa basin. The 3D relief stays the illustrative Andean valley, but it adapts to the zone's climate compared with the Santa: the snow line moves with mean temperature (about 154 m per °C), the ground turns drier with less rain, the river narrows or widens with groundwater or runoff, and a sign shows the zone name. |
 | **12. Natural, adjustable sound** | The ambience was redesigned as soft wind, a distant stream and occasional birds, all synthesized with WebAudio (no files). A panel next to the sound button has sliders for master, ambience and effects volume; settings are remembered. |
 | **13. Local characters in 3D** | Each station has a low-poly figure (hat, shawl or skirt) standing near it, looking at where you stand and waving when you approach. They are hidden when you play with your own zone data. |
 
@@ -103,6 +103,8 @@ Maximum score: 100 points per station, 100 for the final, 20 per myth.
 ---
 
 ## What we found
+
+<div align="center"><img src="docs/img/trends_anim_en.svg" alt="Animated chart: air temperature rising +1.2 °C since 1981 and groundwater base flow falling 35 % since 2000, with Sen trends" width="100%"></div>
 
 ![Annual average and Sen trend for the four main variables](docs/img/tendencias.png)
 
@@ -320,6 +322,8 @@ flowchart TD
 
 ## Team
 
+**Fuerza Espacial**
+
 | Name | Role |
 |---|---|
 | _Add team member_ | _Role_ |
@@ -332,9 +336,8 @@ flowchart TD
 
 ## Acknowledgments
 
-- 3D game based on [detective-clima-andino](https://github.com/AaronCoorahua/detective-clima-andino).
 - Data from NASA GES DISC, NASA LP DAAC and NASA NSIDC DAAC, via Giovanni and AppEEARS.
 - Libraries: [Three.js](https://threejs.org/), [pyMannKendall](https://github.com/mmhs013/pyMannKendall), SciPy, pandas, Matplotlib.
 - Created for the NASA Space Apps Challenge 2026. NASA does not endorse this project. Space Apps is an international hackathon organized by NASA; the project uses NASA open data under its public data policy.
 
-<div align="center"><sub>Made for NASA Space Apps Challenge 2026 &nbsp;·&nbsp; Team Andean Climate Detective</sub></div>
+<div align="center"><sub>Made for NASA Space Apps Challenge 2026 &nbsp;·&nbsp; Team Fuerza Espacial</sub></div>

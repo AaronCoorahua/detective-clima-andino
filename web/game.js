@@ -180,8 +180,21 @@ scene.add(terrain);
 
 const noiseCache = new Float32Array(pos.count);
 for (let i = 0; i < pos.count; i++) noiseCache[i] = fbm(pos.getX(i) * 0.08 + 3, pos.getZ(i) * 0.08);
-let snowAlt = BASE_SNOW;
-let dryness = 0;   // 0 = época de lluvias, 1 = época seca (pasto amarillento)
+// Con datos de otra zona el paisaje se adapta a su clima medio, comparado con la cuenca del Santa:
+// nieve según la temperatura, suelo según la lluvia y caudal según el agua subterránea o la escorrentía.
+// El relieve sigue siendo ilustrativo (el mismo valle andino).
+const ZCLIM = (() => {
+  if (!window.ZONE || !window.CASE_DEFAULT) return null;
+  const m = (vars, id) => { const v = vars.find((q) => q.id === id); return v && v.annual && v.annual.length ? v.annual.reduce((a, q) => a + q[1], 0) / v.annual.length : null; };
+  const Z = window.CASE.vars, S = window.CASE_DEFAULT.vars, r = (id) => { const a = m(Z, id), b = m(S, id); return a != null && b ? a / b : null; };
+  const tz = m(Z, "temp"), ts = m(S, "temp");
+  return { dT: tz != null && ts != null ? tz - ts : 0, rain: r("rain"), water: r("ground") ?? r("runoff") ?? r("rain") };
+})();
+const SNOW0 = BASE_SNOW + (ZCLIM ? Math.max(-600, Math.min(4000, ZCLIM.dT * 154)) : 0);   // ~154 m por °C
+const BASE_DRY = ZCLIM && ZCLIM.rain != null ? Math.max(0, Math.min(0.9, (1 - ZCLIM.rain) * 1.1)) : 0;
+const RIVER_K = ZCLIM && ZCLIM.water != null ? Math.max(0.45, Math.min(1.25, Math.pow(ZCLIM.water, 0.5))) : 1;
+let snowAlt = SNOW0;
+let dryness = BASE_DRY;   // 0 = época de lluvias, 1 = época seca (pasto amarillento)
 
 function paintTerrain() {
   const nrm = tGeo.attributes.normal;
@@ -194,7 +207,7 @@ function paintTerrain() {
     { const gs = g * dryness; g -= gs; d += gs; }
     if (ad < 5 && y < WATER(z) + 1.0) { g = 0; d = 0.45; r = 0.55; }          // orilla pedregosa
     let tr = 1 + (n - 0.5) * 0.28, tg = tr, tb = tr;
-    const line = snowAlt + (n - 0.5) * 260, base = BASE_SNOW + (n - 0.5) * 260;
+    const line = snowAlt + (n - 0.5) * 260, base = SNOW0 + (n - 0.5) * 260;
     if (alt > line) { s = steep > 0.72 ? 0.45 : 1; r = 1 - s; g = d = 0; tr = tg = tb = 1; }
     else if (alt > base) { g = d = 0; r = 1; tr = 1.35; tg = 0.7; tb = 0.42; }  // nieve perdida
     else if (alt > line - 80) { s = 0.35; }
@@ -243,11 +256,13 @@ function setRiver(wf, drop) {
   if (!riverMesh) return;
   const p = riverMesh.geometry.attributes.position, { z0, z1, seg, half } = riverParams;
   for (let k = 0; k <= seg; k++) {
-    const z = z0 + ((z1 - z0) * k) / seg, x = riverX(z), y = WATER(z) - drop, h = half * wf;
+    const z = z0 + ((z1 - z0) * k) / seg, x = riverX(z), y = WATER(z) - drop, h = half * wf * RIVER_K;
     p.setXYZ(k * 2, x - h, y, z); p.setXYZ(k * 2 + 1, x + h, y, z);
   }
   p.needsUpdate = true; riverMesh.geometry.computeBoundingSphere();
 }
+
+if (RIVER_K !== 1) setRiver(1, (1 - Math.min(1, RIVER_K)) * 0.6);   // caudal de otra zona
 
 // ---------- vegetación, rocas y pueblo ----------
 function displace(geo, amt, freq, seed = 0, soft = false) {
@@ -686,6 +701,28 @@ scatter();
 // =====================================================================
 const player = { x: riverX(176) + 8, z: 176, yaw: 0, pitch: -0.05, y: 0, bob: 0 };
 player.yaw = Math.atan2(player.x - inti.position.x, player.z - inti.position.z);
+
+// Cartel con el nombre de la zona cuando se juega con datos propios
+if (window.ZONE) {
+  const c = document.createElement("canvas"); c.width = 512; c.height = 192;
+  const g = c.getContext("2d");
+  g.fillStyle = "#5b3a24"; g.fillRect(0, 0, 512, 192); g.fillStyle = "#7a5233"; g.fillRect(10, 10, 492, 172);
+  g.fillStyle = "#fde68a"; g.textAlign = "center"; g.font = "600 30px Inter, sans-serif"; g.fillText(t("zone_data"), 256, 62);
+  let name = (window.ZONE.name || "").slice(0, 60), fs = 44; g.fillStyle = "#ffffff";
+  do { g.font = `700 ${fs}px Inter, sans-serif`; fs -= 2; } while (g.measureText(name).width > 470 && fs > 18);
+  g.fillText(name || "—", 256, 128);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const sign = new THREE.Group();
+  const board = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.6, 0.12), [0, 1, 2, 3].map(() => new THREE.MeshStandardMaterial({ color: "#5b3a24" })).concat([new THREE.MeshStandardMaterial({ map: tex }), new THREE.MeshStandardMaterial({ color: "#5b3a24" })]));
+  board.position.y = 2.3;
+  const postM = new THREE.MeshStandardMaterial({ color: "#4a2f1d", roughness: 0.9 });
+  [-1.6, 1.6].forEach((x) => { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 3, 6), postM); p.position.set(x, 1.5, -0.1); sign.add(p); });
+  sign.add(board);
+  const fx = player.x - Math.sin(player.yaw) * 9 + Math.cos(player.yaw) * 3, fz = player.z - Math.cos(player.yaw) * 9 - Math.sin(player.yaw) * 3;
+  sign.position.set(fx, terrainH(fx, fz) - 0.1, fz); sign.rotation.y = player.yaw;
+  sign.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
+  scene.add(sign);
+}
 const keys = new Set();
 let mode = "title";           // title | cine | dialog | explore | clue | finale
 let auto = null;              // caminata automática hacia una estación
@@ -1298,7 +1335,7 @@ function applyWater() {
   const seaF = (season === "dry" ? GS.dry.mean : GS.wet.mean) / GS.all, ref = (GS.wet.mean / GS.all) * 1.15;
   const wf = clamp(0.4 + 0.6 * Math.pow((yrF * seaF) / ref, 0.6), 0.4, 1.05);
   setRiver(wf, (1 - Math.min(1, wf)) * 0.9);
-  const want = season === "dry" ? 0.85 : 0;
+  const want = Math.max(BASE_DRY, season === "dry" ? 0.85 : 0);
   if (dryness !== want) { dryness = want; paintTerrain(); }
 }
 const plain = (h) => String(h).replace(/&nbsp;/g, " ").replace(/<[^>]+>/g, "");
@@ -1364,7 +1401,7 @@ function renderFinale(animate) {
     const upd = () => {
       const yr = +tm.value, frac = (yr - temp.start) / Math.max(1, temp.end - temp.start);
       const dT = (temp.now - temp.before) * frac;
-      snowAlt = BASE_SNOW + dT * 154;     // ~154 m por °C (gradiente de 6.5 °C/km)
+      snowAlt = SNOW0 + dT * 154;     // ~154 m por °C (gradiente de 6.5 °C/km)
       paintTerrain();
       $("tmYear").textContent = yr;
       $("tmInfo").innerHTML = t("f_info", { dT: signed(dT, 1), m: fmt(dT * 154) });

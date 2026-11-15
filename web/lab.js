@@ -10,9 +10,9 @@ const S = {
     z_intro: "Juega con los datos de tu propia zona. Descargas series de NASA Giovanni, las sueltas aquí y el juego se adapta: mismas pruebas estadísticas, otro lugar.",
     z_steps: ["Abre NASA Giovanni, dibuja un rectángulo sobre tu zona y elige un periodo de 10 años o más.", "Elige una o más variables y el tipo de gráfico «Time Series, Area-Averaged» (promedio de área). Descarga cada una como CSV.", "Suelta los CSV aquí abajo. Todo se calcula en tu navegador: no se sube nada."],
     z_vars: "Variables compatibles: temperatura del aire a 2 m (MERRA-2 M2TMNXSLV, T2M), precipitación mensual GPM IMERG (GPM_3IMERGM) y escorrentía de GLDAS Noah 2.1 (Qsb_acc y Qs_acc). La nieve del Santa (AppEEARS) no está disponible para otras zonas.",
-    z_open: "Abrir NASA Giovanni", z_drop: "Suelta aquí tus CSV de Giovanni o toca para elegirlos", z_name: "Nombre de tu zona", z_name_ph: "Ej.: Cuenca del río Mantaro",
+    z_open: "Abrir NASA Giovanni", z_demo: "Probar con un ejemplo: cuenca del Rímac (Lima)", z_demo_name: "Cuenca del río Rímac (Lima)", z_drop: "Suelta aquí tus CSV de Giovanni o toca para elegirlos", z_name: "Nombre de tu zona", z_name_ph: "Ej.: Cuenca del río Mantaro",
     z_found: "Variables encontradas", z_skip: "No se pudieron usar", z_play: "Jugar con mis datos", z_none: "Aún no hay variables válidas.", z_active: (p) => `Estás jugando con los datos de: ${p.n}.`,
-    z_back: "Volver a la cuenca del Santa", z_period: (p) => `${p.a}–${p.b}`, z_note: "El escenario 3D sigue siendo el valle andino; cambian los datos, las pruebas y los resultados. Las estaciones de El Niño y de nieve, y los personajes locales, son específicos del Santa y se omiten.",
+    z_back: "Volver a la cuenca del Santa", z_period: (p) => `${p.a}–${p.b}`, z_note: "El relieve 3D sigue siendo el valle andino, pero la nieve, el color del suelo y el caudal del río se ajustan al clima medio de tu zona. Las estaciones de El Niño y de nieve, y los personajes locales, son específicos del Santa y se omiten.",
     // trampas
     t_intro: "Elige desde qué año hasta qué año miras la serie. Con la ventana justa, los mismos datos pueden decir lo contrario. Así se engaña con gráficos: aprende a notarlo.",
     t_var: "Variable", t_from: "Desde", t_to: "Hasta", t_window: (p) => `Ventana: ${p.a}–${p.b} (${p.n} años de ${p.N})`,
@@ -43,9 +43,9 @@ const S = {
     z_intro: "Play with the data of your own area. Download series from NASA Giovanni, drop them here and the game adapts: same statistical tests, different place.",
     z_steps: ["Open NASA Giovanni, draw a rectangle over your area and choose a period of 10 years or more.", "Pick one or more variables and the plot type “Time Series, Area-Averaged”. Download each one as CSV.", "Drop the CSV files below. Everything is computed in your browser: nothing is uploaded."],
     z_vars: "Supported variables: 2 m air temperature (MERRA-2 M2TMNXSLV, T2M), monthly GPM IMERG precipitation (GPM_3IMERGM) and GLDAS Noah 2.1 runoff (Qsb_acc and Qs_acc). The Santa snow data (AppEEARS) is not available for other areas.",
-    z_open: "Open NASA Giovanni", z_drop: "Drop your Giovanni CSV files here or tap to choose them", z_name: "Name of your area", z_name_ph: "E.g.: Mantaro river basin",
+    z_open: "Open NASA Giovanni", z_demo: "Try an example: Rímac basin (Lima)", z_demo_name: "Rímac river basin (Lima)", z_drop: "Drop your Giovanni CSV files here or tap to choose them", z_name: "Name of your area", z_name_ph: "E.g.: Mantaro river basin",
     z_found: "Variables found", z_skip: "Could not be used", z_play: "Play with my data", z_none: "No valid variables yet.", z_active: (p) => `You are playing with the data of: ${p.n}.`,
-    z_back: "Back to the Santa basin", z_period: (p) => `${p.a}–${p.b}`, z_note: "The 3D scenery is still the Andean valley; the data, tests and results change. The El Niño and snow stations and the local characters are specific to the Santa and are left out.",
+    z_back: "Back to the Santa basin", z_period: (p) => `${p.a}–${p.b}`, z_note: "The 3D relief is still the Andean valley, but the snow, ground colour and river flow adjust to your area's mean climate. The El Niño and snow stations and the local characters are specific to the Santa and are left out.",
     t_intro: "Choose from which year to which year you look at the series. With the right window, the same data can say the opposite. This is how charts mislead: learn to spot it.",
     t_var: "Variable", t_from: "From", t_to: "To", t_window: (p) => `Window: ${p.a}–${p.b} (${p.n} of ${p.N} years)`,
     t_you: "With your window", t_study: "Study verdict", t_slope: (p) => `${p.s} per decade`, t_p: (p) => `p = ${p.p}`,
@@ -288,7 +288,7 @@ function renderZone(body) {
     ${active ? `<div class="won"><b>${L("z_active", { n: (active.name || "—").replace(/[<>&]/g, "") })}</b> <button class="btn ghost sm" id="zBack" style="margin-left:8px">${L("z_back")}</button></div>` : ""}
     <ol class="zsteps">${S[getLang()].z_steps.map((x) => `<li>${x}</li>`).join("")}</ol>
     <p class="lp small">${L("z_vars")}</p>
-    <div class="labact"><a class="btn ghost sm" href="https://giovanni.gsfc.nasa.gov/giovanni/" target="_blank" rel="noopener">${L("z_open")}</a></div>
+    <div class="labact"><a class="btn ghost sm" href="https://giovanni.gsfc.nasa.gov/giovanni/" target="_blank" rel="noopener">${L("z_open")}</a> <button class="btn ghost sm" id="zDemo" type="button">${L("z_demo")}</button></div>
     <label class="zdrop" id="zDrop" tabindex="0"><input type="file" id="zFile" accept=".csv,text/csv" multiple hidden>${L("z_drop")}</label>
     <label class="zname">${L("z_name")} <input type="text" id="zName" maxlength="60" placeholder="${L("z_name_ph")}" value="${ZS.name.replace(/"/g, "&quot;")}"></label>
     <div id="zOut"></div><p class="lp small">${L("z_note")}</p>`;
@@ -311,6 +311,16 @@ function renderZone(body) {
     ZS.res = buildCase(files); show();
   };
   $("zFile").addEventListener("change", (e) => read(e.target.files));
+  $("zDemo").onclick = async () => {   // CSV reales de Giovanni (Rímac, -77.2,-12.1,-76.1,-11.4) incluidos en web/ejemplos/rimac
+    const names = ["GPM_3IMERGM_07_precipitation.20000601-20251231", "M2TMNXSLV_5_12_4_T2M.19810101-20251231", "GLDAS_NOAH025_M_2_1_Qsb_acc.20000601-20251231", "GLDAS_NOAH025_M_2_1_Qs_acc.20000601-20251231"]
+      .map((n) => `g4.areaAvgTimeSeries.${n}.77W_12S_76W_11S.csv`);
+    $("zOut").innerHTML = `<p class="lp">…</p>`;
+    try {
+      const files = await Promise.all(names.map(async (name) => ({ name, text: await (await fetch(`ejemplos/rimac/${name}`)).text() })));
+      $("zName").value = ZS.name = L("z_demo_name");
+      ZS.res = buildCase(files); show();
+    } catch (e) { $("zOut").innerHTML = `<div class="warn">${String(e.message || e).replace(/[<>&]/g, "")}</div>`; }
+  };
   const drop = $("zDrop");
   ["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); }));
   ["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("over"); }));

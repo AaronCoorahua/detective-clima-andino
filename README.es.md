@@ -35,7 +35,7 @@ El mensaje central: **la cuenca alta del Santa se calienta de forma clara y el a
 
 ## El reto
 
-Este proyecto responde al reto del NASA Space Apps Challenge 2026 [Be an Earth System Trend Detective](https://www.spaceappschallenge.org/2026/challenges/).
+Este proyecto del equipo **Fuerza Espacial** responde al reto del NASA Space Apps Challenge 2026 [Be an Earth System Trend Detective](https://www.spaceappschallenge.org/2026/challenges/).
 
 | | |
 |---|---|
@@ -75,7 +75,7 @@ Este proyecto responde al reto del NASA Space Apps Challenge 2026 [Be an Earth S
 | **8. Voces locales y nombres en quechua** | Cada estación abre con un personaje local (una agricultora de Carhuaz, una comerciante de Huaraz, un operador de hidroeléctrica...) cuya pregunta real responden los datos. Las estaciones llevan además nombres en quechua con su traducción (Yaku, Para, Rit'i...), pendientes de revisión por hablantes. | `web/personas.js` |
 | **9. Tarjeta para compartir, río según el año, época seca y de lluvias** | Al terminar se descarga una tarjeta PNG con tu rango de detective y tus 3 hallazgos. La máquina del tiempo cambia también el nivel del río según el agua subterránea de cada año, y un botón de época cambia el paisaje entre lluvias y época seca (mayo a septiembre) con promedios mensuales. | `web/card.js`, `web/game.js` |
 | **10. Laboratorio** | Tres experimentos: *Haz que los datos mientan* (elige año de inicio y fin y mira cambiar la tendencia y el p-valor; encuentra la ventana que invierte el veredicto), *Mira desde el espacio* (deslizador antes y después con imágenes NASA GIBS de la Cordillera Blanca) y *Escucha 45 años* (temperatura como notas que suben, agua subterránea como agua que se apaga). | `web/lab.js` |
-| **11. Tu zona** | Carga tus propios CSV de NASA Giovanni (temperatura, lluvia IMERG, agua subterránea o escorrentía GLDAS) en el Laboratorio y el juego se reconstruye con ellos: la misma prueba de Mann-Kendall con corrección de Hamed-Rao y pendiente de Sen, ejecutada en el navegador (`zona.js`, verificada contra los resultados de Python), una estación por cada variable que aportes y las imágenes GIBS del Laboratorio centradas en tu caja geográfica. No se sube nada a ningún servidor. Los personajes locales, los nombres en quechua y las estaciones de El Niño y nieve se omiten en otras regiones, y un botón vuelve a la cuenca del Santa. El paisaje 3D sigue siendo andino. |
+| **11. Tu zona** | Carga tus propios CSV de NASA Giovanni (temperatura, lluvia IMERG, agua subterránea o escorrentía GLDAS) en el Laboratorio y el juego se reconstruye con ellos: la misma prueba de Mann-Kendall con corrección de Hamed-Rao y pendiente de Sen, ejecutada en el navegador (`zona.js`, verificada contra los resultados de Python), una estación por cada variable que aportes y las imágenes GIBS del Laboratorio centradas en tu caja geográfica. No se sube nada a ningún servidor. Un botón de ejemplo carga series reales de Giovanni de la cuenca del Rímac (Lima), incluidas en `web/ejemplos/rimac/`. Los personajes locales, los nombres en quechua y las estaciones de El Niño y nieve se omiten en otras regiones, y un botón vuelve a la cuenca del Santa. El relieve 3D sigue siendo el valle andino ilustrativo, pero se adapta al clima de la zona comparado con el Santa: la línea de nieve se mueve con la temperatura media (unos 154 m por °C), el suelo se ve más seco con menos lluvia, el río se angosta o ensancha según el agua subterránea o la escorrentía, y un cartel muestra el nombre de la zona. |
 | **12. Sonido natural y regulable** | El ambiente se rediseñó como viento suave, un arroyo lejano y algunos pájaros, todo sintetizado con WebAudio (sin archivos). Un panel junto al botón de sonido tiene controles de volumen general, ambiente y efectos; los ajustes se recuerdan. |
 | **13. Personajes locales en 3D** | Cada estación tiene una figura de pocos polígonos (sombrero, chal o pollera) cerca, que mira hacia donde te paras y saluda cuando te acercas. Se ocultan al jugar con datos de tu propia zona. |
 
@@ -103,6 +103,8 @@ Puntaje máximo: 100 puntos por estación, 100 por el final, 20 por mito.
 ---
 
 ## Qué encontramos
+
+<div align="center"><img src="docs/img/trends_anim_es.svg" alt="Gráfico animado: la temperatura del aire sube +1.2 °C desde 1981 y el caudal base subterráneo baja 35 % desde 2000, con tendencias de Sen" width="100%"></div>
 
 ![Promedio anual y tendencia de Sen de las cuatro variables principales](docs/img/tendencias.png)
 
@@ -320,6 +322,8 @@ flowchart TD
 
 ## Equipo
 
+**Fuerza Espacial**
+
 | Nombre | Rol |
 |---|---|
 | _Agregar integrante_ | _Rol_ |
@@ -332,9 +336,8 @@ flowchart TD
 
 ## Agradecimientos
 
-- Juego 3D basado en [detective-clima-andino](https://github.com/AaronCoorahua/detective-clima-andino).
 - Datos de NASA GES DISC, NASA LP DAAC y NASA NSIDC DAAC, vía Giovanni y AppEEARS.
 - Bibliotecas: [Three.js](https://threejs.org/), [pyMannKendall](https://github.com/mmhs013/pyMannKendall), SciPy, pandas, Matplotlib.
 - Creado para el NASA Space Apps Challenge 2026. La NASA no respalda este proyecto. Space Apps es un hackatón internacional organizado por la NASA; el proyecto usa datos abiertos de la NASA bajo su política de datos públicos.
 
-<div align="center"><sub>Hecho para NASA Space Apps Challenge 2026 &nbsp;·&nbsp; Equipo Detective del Clima Andino</sub></div>
+<div align="center"><sub>Hecho para NASA Space Apps Challenge 2026 &nbsp;·&nbsp; Equipo Fuerza Espacial</sub></div>
